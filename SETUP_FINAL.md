@@ -28,7 +28,7 @@ Salin hasil berbeda untuk `FLASK_SECRET_KEY`, `DEVICE_API_KEY`, dan `ADMIN_API_K
 2. Salin `.env.example` menjadi `.env`.
 3. Isi `DATABASE_URL`, `FLASK_SECRET_KEY`, `DEVICE_API_KEY`, `ADMIN_API_KEY`, `ADMIN_USERNAME`, dan `ADMIN_PASSWORD`.
 4. Pastikan `ML_MODEL_PATH=ml/models/best.pt`. File model yang sudah ada dipertahankan; tidak perlu melatih ulang.
-5. Install dependensi: `pip install -r requirements.txt`.
+5. Jalankan backend dari folder `backend` menggunakan `.venv\Scripts\python.exe run.py`.
 6. Jalankan `python run.py`.
 7. Buka `http://127.0.0.1:5000/`. Flask menyajikan frontend dan API pada origin yang sama.
 
@@ -79,3 +79,16 @@ Ketika pertama kali melakukan aksi tulis (ubah mode, kirim perintah, mulai/berhe
 - Firmware controller menghentikan aktuator jika Wi-Fi/backend hilang. Uji emergency stop dan timeout tanpa roda menyentuh lantai.
 - Kamera mengirim gambar ke Flask melalui HTTP. Gunakan jaringan LAN tepercaya; jangan expose endpoint HTTP perangkat ke internet publik tanpa TLS/VPN.
 - Deteksi YOLO belum menjadi navigasi otonom. Tidak ada sensor jarak/obstacle avoidance atau koordinat posisi pada hardware yang diberikan, sehingga backend tidak menggerakkan robot maju secara otomatis hanya berdasarkan gambar. Gerakan otomatis tanpa navigasi dan sensor keselamatan tidak boleh diaktifkan.
+
+## Perbaikan berdasarkan log Windows 28 November 2026
+
+Log `No module named 'ultralytics'` berarti dependency belum terpasang pada Python yang menjalankan Flask. Dari folder `backend`, jalankan `powershell -ExecutionPolicy Bypass -File .\setup_windows.ps1`, atau aktifkan `.venv` lalu `python -m pip install -r requirements.txt`. Setelah itu verifikasi dengan `python -c "from ultralytics import YOLO; print('Ultralytics OK')"`.
+
+Log `failed to resolve host 'YOUR_HOST'` berarti `DATABASE_URL` masih memakai nilai contoh. Buka `backend/.env`, ambil URI PostgreSQL dari Supabase → Project Settings → Database → Connection string, lalu ganti hostname, username, dan password sesuai proyek. Untuk jaringan lokal IPv4, gunakan Session pooler jika direct connection tidak dapat di-resolve/diakses. Jangan mengirimkan password database atau isi `.env` ke chat.
+
+Model `backend/ml/models/best.pt` sudah ada di ZIP. Jangan mengunduh model lain atau mengganti bobot tersebut.
+
+
+## Jika dashboard menampilkan `127.0.0.1:undefined`
+
+Versi frontend ini otomatis memakai port `5000` jika nilai port di browser kosong atau tidak valid. Setelah memperbarui file, lakukan hard refresh dengan `Ctrl+Shift+R`. Jika perlu, buka Pengaturan dan isi Host API `127.0.0.1`, Port API `5000`, Prefix `/api`, kemudian simpan. Pastikan Flask berjalan pada port `5000`.

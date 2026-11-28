@@ -71,3 +71,34 @@ Proyek direvisi dengan mempertahankan bagian yang sudah memiliki kontrak dan imp
 Pemeriksaan dilakukan secara statis pada file ZIP. Lingkungan audit tidak memiliki Flask/Psycopg/Ultralytics terpasang dan PlatformIO tidak tersedia, sehingga aplikasi tidak dapat dijalankan terhadap Supabase dan firmware tidak dapat di-build di lingkungan ini. Karena itu status kode bukan bukti perangkat fisik telah lulus. Setelah konfigurasi `.env`, Wi-Fi, board, driver, dan database dilakukan, jalankan seluruh kriteria uji lapangan di atas.
 
 **Catatan keselamatan:** model dapat mendeteksi tumpahan, tetapi hardware yang diberikan belum memiliki sensor jarak/obstacle avoidance atau sistem lokalisasi. Karena itu tidak dibuat gerakan maju otomatis berbasis gambar saja. Mode automatic saat ini mengatur operasi dan konfirmasi deteksi; navigasi otonom memerlukan sensor dan algoritma navigasi yang belum ada di daftar hardware.
+
+## Tambahan audit berdasarkan log pengguna (28 November 2026, 10:48–10:49)
+
+Dua penyebab startup/runtime error berhasil diidentifikasi:
+
+1. `ModuleNotFoundError: No module named 'ultralytics'`: dependency belum terpasang pada interpreter Python 3.12 yang dipakai untuk menjalankan `run.py`. `backend/requirements.txt` sudah mencantumkan `ultralytics`; gunakan virtual environment proyek dan jalankan `python -m pip install -r requirements.txt`. Ditambahkan `backend/setup_windows.ps1` untuk mengotomatisasi setup ini dan memverifikasi import Ultralytics serta keberadaan bobot.
+2. `failed to resolve host 'YOUR_HOST'`: `DATABASE_URL` yang dibaca backend masih memakai hostname contoh. Ini bukan kerusakan query atau tabel; `.env` lokal belum diisi dengan URI PostgreSQL Supabase yang sebenarnya. `database/connection.py` sekarang mendeteksi placeholder dan memberi pesan konfigurasi yang lebih jelas sebelum mencoba koneksi.
+
+Model `backend/ml/models/best.pt` ada di paket ZIP (44,052,249 bytes) dan dipertahankan. Log `ultralytics` menunjukkan runtime belum bisa mengimpor library, bukan bukti bobot model rusak.
+
+### Status verifikasi setelah penyesuaian
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Python compile untuk `connection.py`, `app.py`, `run.py` | LULUS |
+| `requirements.txt` memuat `ultralytics` | LULUS |
+| File `best.pt` tersedia di path konfigurasi | LULUS |
+| Script setup Windows tersedia | LULUS |
+| Placeholder database ditolak dengan instruksi yang jelas | LULUS (pemeriksaan kode) |
+| Import Ultralytics pada PC pengguna | BELUM DIVERIFIKASI; harus dijalankan setelah setup |
+| Koneksi ke Supabase aktif | BELUM DIVERIFIKASI; memerlukan DATABASE_URL asli pengguna |
+
+Tidak ada kredensial Supabase yang ditebak atau dimasukkan ke paket. File `backend/.env` sengaja tidak disertakan karena berisi rahasia; pengguna harus mengisi sendiri dari Supabase Dashboard.
+
+
+## Temuan screenshot dashboard 28 November 2026
+
+- Error `Failed to parse URL from http://127.0.0.1:undefined/api/dashboard` disebabkan nilai `apiPort` invalid pada localStorage browser (kemungkinan string `undefined`).
+- `frontend/assets/js/api.js` diperkuat: nilai port kosong/tidak numerik/di luar 1–65535 sekarang fallback ke port Flask `5000`, sehingga URL tidak lagi dibentuk dengan `:undefined`.
+- Setelah mengganti file, lakukan hard refresh browser (Ctrl+Shift+R). Jika masih tersimpan konfigurasi lama, buka Pengaturan dan set Host API `127.0.0.1`, Port API `5000`, Prefix `/api`, lalu simpan.
+- Ini memperbaiki pembentukan URL frontend. Koneksi Supabase tetap harus lolos `/api/health/database`; YOLO harus lolos `/api/health/model`; ESP32-CAM harus aktif untuk menghasilkan frame kamera.

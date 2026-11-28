@@ -23,7 +23,7 @@ backend/
 │   ├── inference.py
 │   ├── preprocess.py
 │   └── models/
-│       └── best.pt   # letakkan model hasil training di sini; tidak disertakan
+│       └── best.pt   # model YOLO milik proyek; sudah disertakan dalam ZIP
 ├── routes/
 ├── services/
 └── storage/captures/
@@ -31,22 +31,32 @@ backend/
 
 ## 2. Instalasi lokal Windows
 
-Buka terminal pada folder `backend`:
+Buka terminal pada folder `backend`. Cara termudah di Windows adalah menjalankan setup script:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\setup_windows.ps1
+```
+
+Script membuat virtual environment, memasang semua dependency termasuk Ultralytics, memeriksa `best.pt`, dan membuat `.env` dari `.env.example` jika belum ada. Alternatif manual:
 
 ```powershell
 py -3.12 -m venv .venv
 .venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-Isi `.env` dengan `DATABASE_URL`, `DEVICE_API_KEY`, `ADMIN_API_KEY`, dan lokasi model. Jangan mengunggah `.env` ke GitHub.
+Isi `.env` dengan `DATABASE_URL`, `FLASK_SECRET_KEY`, `DEVICE_API_KEY`, `ADMIN_USERNAME`, dan `ADMIN_PASSWORD`. `ADMIN_API_KEY` hanya diperlukan untuk akses admin dari Postman/curl. Jangan mengunggah `.env` ke GitHub.
 
-Jalankan:
+**Penting:** `requirements.txt` sudah memuat `ultralytics`. Jika log menampilkan `No module named 'ultralytics'`, berarti dependensi belum dipasang pada interpreter/virtual environment yang menjalankan Flask. Jalankan `python -m pip install -r requirements.txt` setelah mengaktifkan `.venv`.
+
+**Penting untuk Supabase:** jangan biarkan `YOUR_HOST` pada `DATABASE_URL`. Ambil URI PostgreSQL dari Supabase → Project Settings → Database → Connection string. Pilih URI yang sesuai (untuk pengembangan lokal, gunakan Session pooler bila direct connection tidak dapat diakses jaringan IPv4). Ganti password contoh dengan password database yang sebenarnya dan pertahankan `sslmode=require`.
+
+Setelah mengisi `backend/.env`, jalankan dari folder `backend`:
 
 ```powershell
-python app.py
+.venv\Scripts\python.exe run.py
 ```
 
 Health check:
@@ -94,10 +104,7 @@ ML_DEVICE=cpu
 
 `ML_CONFIDENCE` adalah confidence awal untuk mengambil kandidat YOLO. Keputusan diterima/ditolak akhir masih mengikuti `robot_settings.confidence_threshold` di database.
 
-File `best.pt` tidak ada di ZIP sumber dan tidak disertakan di patch ini. Untuk deployment, pilih salah satu cara:
-
-- Commit bobot ke **private Git repository** (jika ukuran file dan batas Git repository memungkinkan), atau
-- Sediakan cara pengambilan model dari object storage private dan simpan ke volume Railway. Jangan membuat bucket model publik tanpa pertimbangan keamanan.
+File `best.pt` sudah disertakan pada `ml/models/best.pt` di paket ZIP ini. Pertahankan lokasi tersebut, atau atur `ML_MODEL_PATH` jika kamu memindahkannya. Untuk deployment Railway, pastikan bobot ikut tersedia pada image/deployment atau diunduh dari object storage private ke volume yang persisten. Jangan membuat bucket model publik tanpa pertimbangan keamanan.
 
 Jangan menganggap model berhasil dimuat hanya karena server Flask hidup. Verifikasi `/api/health/model` harus mengembalikan `model_available: true`.
 

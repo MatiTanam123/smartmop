@@ -36,7 +36,12 @@ window.SM = window.SM || {};
     // Local development with a separate static server, or an explicitly configured host.
     const host = configured || "127.0.0.1";
     const protocol = location.protocol === "https:" && !localHost ? "https:" : "http:";
-    const port = String(s.apiPort || "5000").trim();
+    // LocalStorage lama dapat berisi string "undefined" dari form versi sebelumnya.
+    // Jangan pernah membentuk URL dengan port invalid; gunakan port Flask default.
+    let port = String(s.apiPort ?? "5000").trim();
+    if (!/^\d{1,5}$/.test(port) || Number(port) < 1 || Number(port) > 65535) {
+      port = "5000";
+    }
     const needsPort = !configured.includes(":") && port &&
       !((protocol === "https:" && port === "443") || (protocol === "http:" && port === "80"));
     return `${protocol}//${host}${needsPort ? `:${port}` : ""}${prefix}`;
