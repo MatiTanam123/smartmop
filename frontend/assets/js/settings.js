@@ -11,7 +11,8 @@
  function valid(s){
   const c=Number(s.confidence);if(!Number.isFinite(c)||c<0||c>1)return["confidence","Confidence harus 0 sampai 1."];
   const port=Number(s.apiPort);if(!Number.isInteger(port)||port<1||port>65535)return["apiPort","Port API harus 1 sampai 65535."];
-  for(const k of ["serverIP","cameraIP","controllerIP"])if(s[k]&&!/^(\d{1,3}\.){3}\d{1,3}$/.test(s[k])&&s[k]!=="localhost")return[k,"Format IP tidak valid."];
+  if(s.serverIP&&!/^https?:\/\//i.test(s.serverIP)&&!/^([a-zA-Z0-9.-]+)$/.test(s.serverIP))return["serverIP","Host/API server tidak valid."];
+  for(const k of ["cameraIP","controllerIP"])if(s[k]&&!/^(\d{1,3}\.){3}\d{1,3}$/.test(s[k])&&s[k]!=="localhost")return[k,"Format IP tidak valid."];
   return null;
  }
  async function loadSettings(){
@@ -26,7 +27,8 @@
     ssid:a.wifi_ssid||"",serverIP:a.server_host||"",apiPort:String(a.api_port),apiPath:a.api_prefix||"/api",
     cameraIP:a.camera_ip||"",controllerIP:a.controller_ip||"",
     notifWeb:n.website_notification,notifSuara:n.sound_notification,notifBrowser:n.browser_notification,
-    notifSelesai:n.cleaning_completed,notifError:n.system_error
+    notifSpill:n.spill_detected,notifSelesai:n.cleaning_completed,notifError:n.system_error,
+    notifBattery:n.low_battery,notifSoap:n.low_soap
    });
    SM.saveSettings(s);fill(s);
   }catch(err){fill(SM.settings());SM.toast("Pengaturan database belum dapat dimuat: "+err.message,"warn");}
@@ -44,7 +46,9 @@
    stop_on_low_battery:s.stopBaterai,wifi_ssid:s.ssid||null,server_host:s.serverIP||null,
    api_port:Number(s.apiPort),api_prefix:s.apiPath||"/api",camera_ip:s.cameraIP||null,controller_ip:s.controllerIP||null
   };
-  const notif={website_notification:s.notifWeb,sound_notification:s.notifSuara,browser_notification:s.notifBrowser,cleaning_completed:s.notifSelesai,system_error:s.notifError};
+  const notif={website_notification:s.notifWeb,sound_notification:s.notifSuara,browser_notification:s.notifBrowser,
+   spill_detected:s.notifSpill,cleaning_completed:s.notifSelesai,system_error:s.notifError,
+   low_battery:s.notifBattery,low_soap:s.notifSoap};
   await Promise.all([
    SM.api("/settings",{method:"PUT",body:robot}),
    SM.api("/app-settings",{method:"PUT",body:app}),
@@ -53,9 +57,12 @@
   SM.saveSettings(s);
  }
  async function testConnection(){
-  const host=$("serverIP").value.trim()||location.hostname||"127.0.0.1";
+  const configuredHost=$("serverIP").value.trim();
+  const host=configuredHost||location.hostname||"127.0.0.1";
   const port=$("apiPort").value||"5000",prefix=$("apiPath").value||"/api";
-  const url=`http://${host}:${port}${prefix.replace(/\/+$/,"")}/health`;
+  const base=/^https?:\/\//i.test(host)?host.replace(/\/+$/,""):
+    (!configuredHost&&!['localhost','127.0.0.1'].includes(location.hostname)?location.origin:`http://${host}:${port}`);
+  const url=`${base}${prefix.replace(/\/+$/,"")}/health`;
   const set=(id,ok,empty=false)=>{const e=$(id);if(!e)return;e.className="connection-indicator "+(empty?"":ok?"ok":"fail");e.textContent=empty?"IP belum diisi":ok?"Terhubung":"Tidak terjangkau";};
   try{const r=await fetch(url,{cache:"no-store"});set("st-server",r.ok);}
   catch(_){set("st-server",false);}

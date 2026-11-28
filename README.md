@@ -253,3 +253,10 @@ Jika menjalankan frontend dengan Live Server terpisah, isi IP server dan port `5
 ---
 
 Backend ini adalah fondasi integrasi prototipe. Logika gerak fisik, kalibrasi pompa, mapping koordinat deteksi ke pergerakan, serta verifikasi kebersihan harus divalidasi pada perangkat dan firmware robot yang sebenarnya.
+
+
+## Revisi integrasi dan panduan setup
+
+- Lihat [SETUP_FINAL.md](SETUP_FINAL.md) untuk `.env`, login admin, database, firmware ESP32 dan ESP32-CAM.
+- Lihat [PROGRESS_AUDIT_FINAL.md](PROGRESS_AUDIT_FINAL.md) untuk matriks audit, kontrak endpoint/database, serta kriteria pengujian fisik.
+- Model YOLO yang digunakan adalah `backend/ml/models/best.pt` milik proyek ini.

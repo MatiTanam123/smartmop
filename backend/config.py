@@ -58,6 +58,10 @@ class Config:
     # Admin key is for protected write APIs called from trusted tooling only.
     # Do not place this key in frontend JavaScript.
     ADMIN_API_KEY = os.getenv("ADMIN_API_KEY", "").strip()
+    ADMIN_USERNAME = os.getenv("ADMIN_USERNAME", "").strip()
+    ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
+    SESSION_COOKIE_SECURE = _as_bool("SESSION_COOKIE_SECURE", APP_ENV == "production")
+    SESSION_COOKIE_SAMESITE = os.getenv("SESSION_COOKIE_SAMESITE", "Lax").strip() or "Lax"
 
     CORS_ORIGINS = [
         item.strip() for item in os.getenv("CORS_ORIGINS", "").split(",") if item.strip()
@@ -72,7 +76,7 @@ class Config:
         os.getenv("ML_MODEL_PATH", "ml/models/best.pt"),
         BASE_DIR / "ml" / "models" / "best.pt",
     )
-    ML_MODEL_NAME = os.getenv("ML_MODEL_NAME", "YOLO26").strip() or "YOLO26"
+    ML_MODEL_NAME = os.getenv("ML_MODEL_NAME", "YOLO").strip() or "YOLO"
     ML_MODEL_VERSION = os.getenv("ML_MODEL_VERSION", "custom-liquid-spill-v1").strip()
     ML_IMAGE_SIZE = _as_int("ML_IMAGE_SIZE", 640, 320, 1280)
     ML_CONFIDENCE = _as_float("ML_CONFIDENCE", 0.10, 0.01, 0.99)
@@ -84,10 +88,12 @@ class Config:
 
     @classmethod
     def validate_for_production(cls) -> None:
+        if not cls.SECRET_KEY or len(cls.SECRET_KEY) < 32:
+            raise RuntimeError("FLASK_SECRET_KEY wajib berupa secret acak minimal 32 karakter.")
         if cls.APP_ENV == "production":
             if not cls.DATABASE_URL:
                 raise RuntimeError("DATABASE_URL wajib diisi pada APP_ENV=production.")
             if not cls.DEVICE_API_KEY:
                 raise RuntimeError("DEVICE_API_KEY wajib diisi pada APP_ENV=production.")
-            if not cls.SECRET_KEY or len(cls.SECRET_KEY) < 32:
-                raise RuntimeError("FLASK_SECRET_KEY wajib berupa secret acak minimal 32 karakter.")
+            if not cls.ADMIN_USERNAME or len(cls.ADMIN_PASSWORD) < 12:
+                raise RuntimeError("ADMIN_USERNAME dan ADMIN_PASSWORD minimal 12 karakter wajib dikonfigurasi.")

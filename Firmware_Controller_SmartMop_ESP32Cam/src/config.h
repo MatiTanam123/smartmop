@@ -1,0 +1,39 @@
+#ifndef SMARTMOP_CAMERA_CONFIG_H
+#define SMARTMOP_CAMERA_CONFIG_H
+
+// Isi konfigurasi lokal sebelum upload. Jangan commit kredensial asli.
+#define WIFI_SSID "GANTI_NAMA_WIFI"
+#define WIFI_PASSWORD "GANTI_PASSWORD_WIFI"
+#define API_BASE_URL "http://192.168.1.100:5000/api"
+#define API_DEVICE_KEY "GANTI_DEVICE_API_KEY"
+#define DEVICE_CODE "ESP32_CAM_01"
+#define FIRMWARE_VERSION "1.0.0"
+
+// AI Thinker ESP32-CAM pin map
+#define PWDN_GPIO_NUM 32
+#define RESET_GPIO_NUM -1
+#define XCLK_GPIO_NUM 0
+#define SIOD_GPIO_NUM 26
+#define SIOC_GPIO_NUM 27
+#define Y9_GPIO_NUM 35
+#define Y8_GPIO_NUM 34
+#define Y7_GPIO_NUM 39
+#define Y6_GPIO_NUM 36
+#define Y5_GPIO_NUM 21
+#define Y4_GPIO_NUM 19
+#define Y3_GPIO_NUM 18
+#define Y2_GPIO_NUM 5
+#define VSYNC_GPIO_NUM 25
+#define HREF_GPIO_NUM 23
+#define PCLK_GPIO_NUM 22
+
+#define CAMERA_FRAME_SIZE FRAMESIZE_VGA
+#define CAMERA_JPEG_QUALITY 12
+#define CAMERA_FB_COUNT 2
+#define STREAM_PORT 80
+#define UPLOAD_INTERVAL_MS 3000
+#define HEARTBEAT_INTERVAL_MS 30000
+#define HTTP_TIMEOUT_MS 12000
+#define SERIAL_BAUDRATE 115200
+
+#endif

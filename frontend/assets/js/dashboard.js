@@ -40,6 +40,7 @@
   function escapeHtml(s) { return String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
   function escapeAttr(s) { return escapeHtml(s); }
 
+  let dashboardTimer = null;
   async function load() {
     try {
       const [dash, detections, logs, robotSettings] = await Promise.all([
@@ -55,28 +56,38 @@
       const modeLabel=robotSettings.operation_mode==="automatic"?"Otomatis":"Manual";
       if ($("statMode")) $("statMode").textContent=modeLabel;
       if ($("statModeSub")) $("statModeSub").textContent=`${dash.active_cleaning_sessions||0} sesi pembersihan aktif`;
-      setLevel("soapValue","soapBar",tele.soap_level_percent);
+      // Hardware currently uses a float switch, not an analog percentage sensor.
+      // Render its real boolean state instead of inventing a percentage.
+      if ($("soapValue") && $("soapBar")) {
+        const soapKnown = typeof tele.soap_available === "boolean";
+        $("soapValue").textContent = !soapKnown ? "--" : tele.soap_available ? "Tersedia" : "Habis";
+        $("soapBar").style.width = !soapKnown ? "0%" : tele.soap_available ? "100%" : "0%";
+        $("soapBar").parentElement.className = "progress " + (soapKnown && !tele.soap_available ? "low" : "");
+      }
       setLevel("batteryValue","batteryBar",tele.battery_percent,"green");
-      if ($("soapValue") && $("soapBar") && tele.soap_level_percent==null) setLevel("soapValue","soapBar",null);
       renderDetections(arr(detections));
       renderLogs(arr(logs));
       SM.setOnline(online);
       const statusEvent=new CustomEvent("sm:dashboard",{detail:{dashboard:dash,devices,detections,logs,cameraOnline:cam==="online"}});
       document.dispatchEvent(statusEvent);
       SM.demo=false;
+      const refreshMs = Math.max(1, Math.min(60, Number(robotSettings.dashboard_refresh_seconds || 5))) * 1000;
+      if (dashboardTimer) clearInterval(dashboardTimer);
+      dashboardTimer = setInterval(load, refreshMs);
     } catch (err) {
       if ($("statStatus")) $("statStatus").textContent="API tidak tersedia";
       if ($("statStatusSub")) $("statStatusSub").textContent=err.message;
       SM.setOnline(false);
       const det=$("detList"); if(det) det.innerHTML='<p class="empty">Tidak dapat mengambil data. Periksa Flask dan alamat API di Pengaturan.</p>';
       const log=$("logList"); if(log) log.innerHTML='<li class="danger"><i></i><span>Gagal mengambil log dari backend.</span></li>';
+      if (!dashboardTimer) dashboardTimer = setInterval(load, 5000);
     }
   }
   document.addEventListener("DOMContentLoaded",()=>{
     document.querySelectorAll(".stat-icon.tone-green").forEach((e,i)=>e.innerHTML=SM.icon(i?"battery":"robot"));
     const grey=document.querySelector(".stat-icon.tone-grey"); if(grey) grey.innerHTML=SM.icon("control");
     const blue=document.querySelector(".stat-icon.tone-blue"); if(blue) blue.innerHTML=SM.icon("drop");
-    load(); setInterval(load,5000);
+    load();
   });
   document.addEventListener("sm:log-local",load);
 })(window.SM);

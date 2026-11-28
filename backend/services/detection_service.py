@@ -65,7 +65,7 @@ def record_detections(
     items: list[dict[str, Any]],
     *,
     camera_device_code: str,
-    image_path: str,
+    image_path: str | None,
     model_name: str,
     model_version: str,
     inference_ms: int,

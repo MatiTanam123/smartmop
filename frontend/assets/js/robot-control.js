@@ -5,6 +5,7 @@
   const modeToDb=m=>m==="Otomatis"?"automatic":"manual";
   async function saveMode(m){
     await SM.api("/settings",{method:"PUT",body:{operation_mode:modeToDb(m)}});
+    await SM.command("set_mode",{mode:modeToDb(m)},"ESP32_MAIN_01");
     const s=SM.settings(); s.modeAwal=m; SM.saveSettings(s);
   }
   async function sendMove(direction){

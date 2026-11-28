@@ -14,4 +14,4 @@ File yang diganti:
 
 Di menu Pengaturan, isi alamat server dengan URL penuh backend Railway, contoh `https://NAMA-SERVICE.up.railway.app`. Untuk URL penuh, field port tidak digunakan. `apiPath` tetap `/api`.
 
-Catatan: file ini tidak menambahkan login administrator. Endpoint yang mengubah mode, membuat command, atau memulai sesi tetap dilindungi `X-Admin-Key`. Jangan simpan `ADMIN_API_KEY` di JavaScript/browser. Buat alur login/session server-side sebelum mengaktifkan tombol kontrol pada website.
+Catatan: versi revisi ini sudah memakai login administrator server-side melalui `/api/auth/login` dan session cookie `HttpOnly`. `ADMIN_API_KEY` tetap hanya untuk Postman/curl; jangan pernah menaruhnya di JavaScript/browser. Lihat `../SETUP_FINAL.md` untuk konfigurasi akun admin.

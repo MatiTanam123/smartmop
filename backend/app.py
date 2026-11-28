@@ -4,13 +4,14 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from flask import Flask, jsonify
+from flask import Flask, jsonify, send_from_directory
 from flask_cors import CORS
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from config import Config
 from database.connection import get_db_connection
 from ml.inference import SpillDetector
+from routes.auth_routes import auth_bp
 from routes.camera_routes import camera_bp
 from routes.cleaning_routes import cleaning_bp
 from routes.command_routes import command_bp
@@ -26,6 +27,12 @@ def create_app(test_config: dict | None = None) -> Flask:
 
     app = Flask(__name__)
     app.config.from_object(Config)
+    app.config.update(
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE=app.config.get("SESSION_COOKIE_SAMESITE", "Lax"),
+        SESSION_COOKIE_SECURE=app.config.get("SESSION_COOKIE_SECURE", False),
+        PERMANENT_SESSION_LIFETIME=__import__("datetime").timedelta(hours=8),
+    )
     if test_config:
         app.config.update(test_config)
 
@@ -43,7 +50,7 @@ def create_app(test_config: dict | None = None) -> Flask:
             allow_headers=["Content-Type", "X-Device-Key", "X-Admin-Key"],
             methods=["GET", "POST", "PUT", "OPTIONS"],
             expose_headers=["Content-Disposition"],
-            supports_credentials=False,
+            supports_credentials=True,
         )
     elif app.config.get("APP_ENV") != "production":
         CORS(app, resources={r"/api/*": {"origins": "*"}})
@@ -65,14 +72,19 @@ def create_app(test_config: dict | None = None) -> Flask:
     else:
         app.logger.warning("YOLO belum siap: %s", detector.load_error)
 
+    frontend_dir = Path(__file__).resolve().parent.parent / "frontend"
+
     @app.get("/")
     def root():
-        return jsonify({
-            "success": True,
-            "service": "SMARTMOP API",
-            "message": "Backend SMARTMOP aktif.",
-            "health": "/api/health",
-        }), 200
+        return send_from_directory(frontend_dir, "index.html")
+
+    @app.get("/assets/<path:filename>")
+    def frontend_assets(filename):
+        return send_from_directory(frontend_dir / "assets", filename)
+
+    @app.get("/pages/<path:filename>")
+    def frontend_pages(filename):
+        return send_from_directory(frontend_dir / "pages", filename)
 
     @app.get("/api/health")
     def health():
@@ -110,6 +122,7 @@ def create_app(test_config: dict | None = None) -> Flask:
         }), 200
 
     # Route prefixes are defined by this app. camera_bp owns /api/camera itself.
+    app.register_blueprint(auth_bp, url_prefix="/api")
     app.register_blueprint(device_bp, url_prefix="/api")
     app.register_blueprint(detection_bp, url_prefix="/api")
     app.register_blueprint(cleaning_bp, url_prefix="/api")

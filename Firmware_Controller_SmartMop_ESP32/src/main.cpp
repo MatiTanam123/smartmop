@@ -11,8 +11,7 @@ static constexpr uint32_t HTTP_TIMEOUT_MS = 5000;
 static constexpr uint32_t ACK_RETRY_INTERVAL_MS = 3000;
 static constexpr uint32_t SENSOR_READ_INTERVAL_MS = 1000;
 static constexpr uint8_t BATTERY_SAMPLE_COUNT = 10;
-static constexpr float BATTERY_LOW_VOLTAGE = 10.5f;
-static constexpr uint8_t MOTOR_SPEED_PWM = 180;
+static constexpr uint8_t DEFAULT_MOTOR_SPEED_PWM = 180;
 static constexpr uint32_t MOTOR_PWM_FREQUENCY = 20000;
 static constexpr uint8_t MOTOR_PWM_RESOLUTION = 8;
 // GPIO35 ESP32 tidak mempunyai internal pull-up. Gunakan pull-up eksternal 10k ke 3.3V.
@@ -42,6 +41,12 @@ bool emergencyStopLatched = false;
 bool soapAvailable = false;
 bool batteryLow = false;
 bool currentModeAutomatic = true;
+bool stopOnLowBattery = true;
+float lowBatteryThresholdPercent = 20.0f;
+uint8_t motorSpeedPwm = DEFAULT_MOTOR_SPEED_PWM;
+uint16_t configuredMopDurationSeconds = 10;
+uint8_t configuredCleaningRepeats = 2;
+uint16_t configuredSoapPulseMs = DEFAULT_PUMP_DURATION;
 
 bool pumpActive = false;
 
@@ -70,6 +75,7 @@ uint32_t lastServerSuccessAt = 0;
 uint32_t lastPollAt = 0;
 uint32_t lastHeartbeatAt = 0;
 uint32_t lastTelemetryAt = 0;
+uint32_t lastSettingsSyncAt = 0;
 uint32_t lastSensorReadAt = 0;
 uint32_t lastAckRetryAt = 0;
 
@@ -95,6 +101,8 @@ void stopAllActuators();
 // Motor roda
 void moveForward(uint32_t durationMs);
 void moveBackward(uint32_t durationMs);
+void turnLeft(uint32_t durationMs);
+void turnRight(uint32_t durationMs);
 void stopMovement();
 
 // Motor pel
@@ -115,6 +123,7 @@ bool readSoapAvailability();
 void sendHeartbeat();
 void sendTelemetry();
 void pollCommands();
+void syncSettings();
 
 bool httpGetJson(
     const String& url,
@@ -193,6 +202,10 @@ void setup() {
     WiFi.setSleep(false);
 
     connectWiFi();
+    if (WiFi.status() == WL_CONNECTED) {
+        syncSettings();
+        lastServerSuccessAt = millis();
+    }
 
     Serial.println("Controller berhasil diinisialisasi.");
 }
@@ -233,6 +246,12 @@ void loop() {
             lastTelemetryAt = now;
 
             sendTelemetry();
+        }
+
+        // Sinkronisasi pengaturan operasional dari database.
+        if (now - lastSettingsSyncAt >= 30000) {
+            lastSettingsSyncAt = now;
+            syncSettings();
         }
 
         // Polling command
@@ -342,6 +361,14 @@ void updateSafety() {
 
         robotState = STATE_EMERGENCY_STOP;
 
+        return;
+    }
+
+    // Baterai di bawah ambang pengaturan: hentikan semua aktuator.
+    if (stopOnLowBattery && batteryLow) {
+        stopAllActuators();
+        robotState = STATE_IDLE;
+        Serial.println("SAFETY: baterai di bawah ambang. Semua aktuator dihentikan.");
         return;
     }
 
@@ -464,9 +491,9 @@ void moveForward(uint32_t durationMs) {
     if (emergencyStopLatched || WiFi.status() != WL_CONNECTED) return;
 
     setBts7960Motor(MOTOR_KIRI_RPWM, MOTOR_KIRI_LPWM, MOTOR_KIRI_REN, MOTOR_KIRI_LEN,
-                    MOTOR_KIRI_REVERSE_DIR ? false : true, MOTOR_SPEED_PWM);
+                    MOTOR_KIRI_REVERSE_DIR ? false : true, motorSpeedPwm);
     setBts7960Motor(MOTOR_KANAN_RPWM, MOTOR_KANAN_LPWM, MOTOR_KANAN_REN, MOTOR_KANAN_LEN,
-                    MOTOR_KANAN_REVERSE_DIR ? false : true, MOTOR_SPEED_PWM);
+                    MOTOR_KANAN_REVERSE_DIR ? false : true, motorSpeedPwm);
 
     movementStartedAt = millis();
     movementDurationMs = clampDuration(durationMs, MAX_MOVEMENT_DURATION);
@@ -478,14 +505,38 @@ void moveBackward(uint32_t durationMs) {
     if (emergencyStopLatched || WiFi.status() != WL_CONNECTED) return;
 
     setBts7960Motor(MOTOR_KIRI_RPWM, MOTOR_KIRI_LPWM, MOTOR_KIRI_REN, MOTOR_KIRI_LEN,
-                    MOTOR_KIRI_REVERSE_DIR ? true : false, MOTOR_SPEED_PWM);
+                    MOTOR_KIRI_REVERSE_DIR ? true : false, motorSpeedPwm);
     setBts7960Motor(MOTOR_KANAN_RPWM, MOTOR_KANAN_LPWM, MOTOR_KANAN_REN, MOTOR_KANAN_LEN,
-                    MOTOR_KANAN_REVERSE_DIR ? true : false, MOTOR_SPEED_PWM);
+                    MOTOR_KANAN_REVERSE_DIR ? true : false, motorSpeedPwm);
 
     movementStartedAt = millis();
     movementDurationMs = clampDuration(durationMs, MAX_MOVEMENT_DURATION);
     robotState = STATE_MOVING;
     Serial.printf("ROBOT BACKWARD: %lu ms\n", (unsigned long)movementDurationMs);
+}
+
+void turnLeft(uint32_t durationMs) {
+    if (emergencyStopLatched || WiFi.status() != WL_CONNECTED) return;
+    setBts7960Motor(MOTOR_KIRI_RPWM, MOTOR_KIRI_LPWM, MOTOR_KIRI_REN, MOTOR_KIRI_LEN,
+                    MOTOR_KIRI_REVERSE_DIR ? true : false, motorSpeedPwm);
+    setBts7960Motor(MOTOR_KANAN_RPWM, MOTOR_KANAN_LPWM, MOTOR_KANAN_REN, MOTOR_KANAN_LEN,
+                    MOTOR_KANAN_REVERSE_DIR ? false : true, motorSpeedPwm);
+    movementStartedAt = millis();
+    movementDurationMs = clampDuration(durationMs, MAX_MOVEMENT_DURATION);
+    robotState = STATE_MOVING;
+    Serial.printf("ROBOT TURN LEFT: %lu ms\n", (unsigned long)movementDurationMs);
+}
+
+void turnRight(uint32_t durationMs) {
+    if (emergencyStopLatched || WiFi.status() != WL_CONNECTED) return;
+    setBts7960Motor(MOTOR_KIRI_RPWM, MOTOR_KIRI_LPWM, MOTOR_KIRI_REN, MOTOR_KIRI_LEN,
+                    MOTOR_KIRI_REVERSE_DIR ? false : true, motorSpeedPwm);
+    setBts7960Motor(MOTOR_KANAN_RPWM, MOTOR_KANAN_LPWM, MOTOR_KANAN_REN, MOTOR_KANAN_LEN,
+                    MOTOR_KANAN_REVERSE_DIR ? true : false, motorSpeedPwm);
+    movementStartedAt = millis();
+    movementDurationMs = clampDuration(durationMs, MAX_MOVEMENT_DURATION);
+    robotState = STATE_MOVING;
+    Serial.printf("ROBOT TURN RIGHT: %lu ms\n", (unsigned long)movementDurationMs);
 }
 
 void stopMovement() {
@@ -510,9 +561,9 @@ void startMopMotors() {
         return;
     }
 
+    // Satu kanal H-bridge: IN1 HIGH + IN2 LOW = putaran maju.
     digitalWrite(MOTOR_PEL_IN1, HIGH);
-
-    digitalWrite(MOTOR_PEL_IN2, HIGH);
+    digitalWrite(MOTOR_PEL_IN2, LOW);
 
     Serial.println(
         "Motor pel kiri dan kanan ON."
@@ -550,7 +601,7 @@ void activatePump(uint32_t durationMs) {
 
     uint32_t safeDuration = clampDuration(
         durationMs,
-        DEFAULT_PUMP_DURATION
+        2000
     );
 
     digitalWrite(POMPA_PIN, HIGH);
@@ -612,9 +663,7 @@ void readSensors() {
         batteryVoltage
     );
 
-    batteryLow =
-        batteryVoltage > 0 &&
-        batteryVoltage <= BATTERY_LOW_VOLTAGE;
+    batteryLow = stopOnLowBattery && batteryPercent <= lowBatteryThresholdPercent;
 
     // Sabun
     soapAvailable = readSoapAvailability();
@@ -1041,7 +1090,36 @@ void sendTelemetry() {
 }
 
 // ============================================================
-// 22. POLLING COMMAND DARI FLASK
+// 22. SINKRONISASI PENGATURAN DARI DATABASE
+// ============================================================
+
+void syncSettings() {
+    JsonDocument robot;
+    if (httpGetJson(String(API_BASE_URL) + "/settings", robot)) {
+        JsonObjectConst data = robot["data"].as<JsonObjectConst>();
+        const char* mode = data["operation_mode"] | "automatic";
+        currentModeAutomatic = strcmp(mode, "automatic") == 0;
+        const char* speed = data["movement_speed"] | "medium";
+        motorSpeedPwm = strcmp(speed, "slow") == 0 ? 120 : strcmp(speed, "fast") == 0 ? 230 : 180;
+        configuredMopDurationSeconds = constrain((int)(data["mop_duration_seconds"] | 10), 1, 300);
+        configuredCleaningRepeats = constrain((int)(data["cleaning_repeats"] | 2), 1, 5);
+        const char* soap = data["soap_volume_preset"] | "medium";
+        configuredSoapPulseMs = strcmp(soap, "low") == 0 ? 500 : strcmp(soap, "high") == 0 ? 1500 : 1000;
+        Serial.printf("Settings sync: mode=%s speed=%u mop=%us x%u soap=%ums\n",
+            mode, motorSpeedPwm, configuredMopDurationSeconds,
+            configuredCleaningRepeats, configuredSoapPulseMs);
+    }
+
+    JsonDocument app;
+    if (httpGetJson(String(API_BASE_URL) + "/app-settings", app)) {
+        JsonObjectConst data = app["data"].as<JsonObjectConst>();
+        stopOnLowBattery = data["stop_on_low_battery"] | true;
+        lowBatteryThresholdPercent = data["low_battery_threshold"] | 20.0f;
+    }
+}
+
+// ============================================================
+// 23. POLLING COMMAND DARI FLASK
 // ============================================================
 
 void pollCommands() {
@@ -1183,6 +1261,9 @@ bool executeCommand(JsonObjectConst command) {
 
     if (strcmp(type, "move") == 0) {
 
+        // Gerakan manual hanya diterima ketika mode manual aktif.
+        if (currentModeAutomatic) return false;
+
         const char* direction =
             payload["direction"] | "";
 
@@ -1211,15 +1292,20 @@ bool executeCommand(JsonObjectConst command) {
             return true;
         }
 
-        if (strcmp(direction, "berhenti") == 0 ||
-            strcmp(direction, "stop") == 0) {
-
-            stopMovement();
-
+        if (strcmp(direction, "kiri") == 0 || strcmp(direction, "left") == 0) {
+            turnLeft(duration);
             return true;
         }
 
-        // Kiri dan kanan belum didukung
+        if (strcmp(direction, "kanan") == 0 || strcmp(direction, "right") == 0) {
+            turnRight(duration);
+            return true;
+        }
+
+        if (strcmp(direction, "berhenti") == 0 || strcmp(direction, "stop") == 0) {
+            stopMovement();
+            return true;
+        }
         return false;
     }
 
@@ -1259,12 +1345,11 @@ bool executeCommand(JsonObjectConst command) {
             activeSessionId = sessionId;
         }
 
-        uint32_t seconds =
-            payload["duration_seconds"] | 10;
-
+        uint32_t seconds = payload["duration_seconds"] | configuredMopDurationSeconds;
+        uint32_t repeatCount = configuredCleaningRepeats;
         cleaningDurationMs = clampDuration(
-            seconds * 1000UL,
-            DEFAULT_CLEANING_DURATION
+            seconds * repeatCount * 1000UL,
+            300000UL
         );
 
         stopMovement();
@@ -1281,7 +1366,7 @@ bool executeCommand(JsonObjectConst command) {
         if (soapAvailable) {
 
             activatePump(
-                DEFAULT_PUMP_DURATION
+                configuredSoapPulseMs
             );
 
         } else {
@@ -1366,7 +1451,7 @@ bool executeCommand(JsonObjectConst command) {
             }
 
             activatePump(
-                DEFAULT_PUMP_DURATION
+                configuredSoapPulseMs
             );
 
         } else {

@@ -93,28 +93,35 @@ def upload_camera_frame():
         }[inference["image_format"]]
 
         now = datetime.now(timezone.utc)
-        relative_path = (
-            Path("captures")
-            / now.strftime("%Y")
-            / now.strftime("%m")
-            / now.strftime("%d")
-            / f"{uuid.uuid4().hex}{extension}"
-        )
-        media_root: Path = Path(current_app.config["MEDIA_ROOT"])
-        stored_file = (media_root / relative_path).resolve()
-        stored_file.parent.mkdir(parents=True, exist_ok=True)
-
-        # Atomic file write: final file appears only after bytes are fully written.
-        temp_file = stored_file.with_name(stored_file.name + ".tmp")
-        temp_file.write_bytes(image_bytes)
-        temp_file.replace(stored_file)
+        with get_db_connection() as conn:
+            app_settings = conn.execute(
+                "SELECT save_detection_images FROM app_settings WHERE setting_id = 1"
+            ).fetchone()
+        save_image = bool(app_settings["save_detection_images"]) if app_settings else True
+        image_path_value = None
+        if save_image:
+            relative_path = (
+                Path("captures")
+                / now.strftime("%Y")
+                / now.strftime("%m")
+                / now.strftime("%d")
+                / f"{uuid.uuid4().hex}{extension}"
+            )
+            media_root: Path = Path(current_app.config["MEDIA_ROOT"])
+            stored_file = (media_root / relative_path).resolve()
+            stored_file.parent.mkdir(parents=True, exist_ok=True)
+            # Atomic file write: final file appears only after bytes are fully written.
+            temp_file = stored_file.with_name(stored_file.name + ".tmp")
+            temp_file.write_bytes(image_bytes)
+            temp_file.replace(stored_file)
+            image_path_value = relative_path.as_posix()
 
         with get_db_connection() as conn:
             saved = record_detections(
                 conn,
                 inference["detections"],
                 camera_device_code=device_code,
-                image_path=relative_path.as_posix(),
+                image_path=image_path_value,
                 model_name=inference["model_name"],
                 model_version=inference["model_version"],
                 inference_ms=inference["inference_ms"],
@@ -123,10 +130,9 @@ def upload_camera_frame():
             )
         committed = True
 
-        saved["image_url"] = url_for(
-            "camera.get_frame_image",
-            frame_id=saved["frame_id"],
-            _external=True,
+        saved["image_url"] = (
+            url_for("camera.get_frame_image", frame_id=saved["frame_id"], _external=True)
+            if image_path_value else None
         )
         saved["image_width"] = inference["image_width"]
         saved["image_height"] = inference["image_height"]

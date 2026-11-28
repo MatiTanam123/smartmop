@@ -190,7 +190,7 @@ Payload telemetri yang sudah didukung:
 | GET/PUT | `/api/app-settings` | GET publik, PUT admin key | Pengaturan aplikasi |
 | GET/POST | `/api/logs` | GET publik, POST admin key | Log aktivitas |
 
-**Penting untuk frontend:** `ADMIN_API_KEY` tidak boleh ditulis di `api.js` atau file JavaScript browser. Dashboard yang sekarang belum mempunyai login administrator, sehingga aksi tulis dari browser (mode, settings, membuat command, mulai cleaning) akan ditolak HTTP 503/401 sampai kita menambahkan autentikasi pengguna yang aman. Pembacaan dashboard dan kamera tetap berjalan. Untuk pengujian endpoint admin sementara, gunakan Postman/curl dengan header `X-Admin-Key`, jangan masukkan secret itu ke frontend.
+**Penting untuk frontend:** `ADMIN_API_KEY` tidak boleh ditulis di `api.js` atau file JavaScript browser. Website menggunakan `ADMIN_USERNAME` dan `ADMIN_PASSWORD` untuk membuat session administrator Flask dengan cookie `HttpOnly`. `ADMIN_API_KEY` hanya untuk Postman/curl atau tooling tepercaya melalui header `X-Admin-Key`. Lihat `../SETUP_FINAL.md` untuk penyiapan akun dan secret.
 
 ## 8. Automatic cleaning dan keselamatan robot
 
@@ -214,7 +214,8 @@ gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 1 --timeout 120
    - `DATABASE_URL=...` (Supabase PostgreSQL connection string dengan SSL)
    - `FLASK_SECRET_KEY=...` (secret acak minimal 32 karakter)
    - `DEVICE_API_KEY=...` (secret acak yang sama dengan firmware)
-   - `ADMIN_API_KEY=...` (gunakan sementara hanya dari Postman/curl; jangan expose ke browser)
+   - `ADMIN_USERNAME=...` dan `ADMIN_PASSWORD=...` (login website; password unik minimal 12 karakter)
+   - `ADMIN_API_KEY=...` (opsional untuk Postman/curl; jangan expose ke browser)
    - `CORS_ORIGINS=https://domain-frontend-kamu`
    - `MEDIA_ROOT=/app/storage`
    - `ML_MODEL_PATH=ml/models/best.pt` (default, relatif terhadap folder backend).

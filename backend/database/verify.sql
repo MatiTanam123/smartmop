@@ -15,3 +15,16 @@ SELECT device_code, device_type, device_name, last_seen_at
 FROM devices ORDER BY device_id;
 
 SELECT * FROM v_device_connection_status ORDER BY device_id;
+
+-- Kontrak telemetri dan kamera yang dipakai oleh firmware/backend.
+SELECT column_name, data_type
+FROM information_schema.columns
+WHERE table_schema = 'public'
+  AND table_name = 'device_telemetry'
+  AND column_name IN ('battery_voltage', 'battery_percent', 'soap_level_percent', 'soap_available', 'wifi_rssi')
+ORDER BY ordinal_position;
+
+SELECT column_name, data_type
+FROM information_schema.columns
+WHERE table_schema = 'public' AND table_name = 'camera_frames'
+ORDER BY ordinal_position;
