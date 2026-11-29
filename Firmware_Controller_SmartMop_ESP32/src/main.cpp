@@ -18,7 +18,7 @@ static constexpr uint8_t MOTOR_PWM_RESOLUTION = 8;
 static constexpr uint8_t SOAP_FLOAT_ACTIVE_LOW = 1;
 // Ubah menjadi 1 jika arah putaran motor sisi terkait terbalik.
 static constexpr uint8_t MOTOR_KIRI_REVERSE_DIR = 0;
-static constexpr uint8_t MOTOR_KANAN_REVERSE_DIR = 0;
+static constexpr uint8_t MOTOR_KANAN_REVERSE_DIR = 1;  // hasil tes 2026-11-29
 
 // ============================================================
 // 1. OBJEK DAN VARIABEL GLOBAL

@@ -1,0 +1,4 @@
+.pio/
+.vscode/
+# Berisi password Wi-Fi dan kunci perangkat. Jangan di-commit.
+src/config.h
