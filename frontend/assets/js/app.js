@@ -35,9 +35,9 @@ window.SM = window.SM || {};
         ["beranda", "Beranda", "home", "index.html"],
         ["live-camera", "Live Camera", "camera", "pages/live-camera.html"],
         ["riwayat", "Riwayat", "history", "pages/riwayat.html"],
-        ["kontrol-robot", "Kontrol Robot", "control", "index.html#kontrol"],
+        ["kontrol-robot", "Kontrol Robot", "gamepad", "pages/kontrol-robot.html"],
         ["pengaturan", "Pengaturan", "settings", "pages/pengaturan.html"],
-        ["status-sistem", "Status Sistem", "clock", "pages/status-sistem.html"],
+        ["status-sistem", "Status Sistem", "server", "pages/status-sistem.html"],
         ["tentang", "Tentang", "info", "pages/tentang.html"]
     ];
     const $ = (id) => document.getElementById(id);
@@ -74,7 +74,7 @@ window.SM = window.SM || {};
     SM.setOnline = (on) => {
         const o = $("onlineState"); if (!o) return;
         o.classList.toggle("off", !on);
-        o.lastElementChild.textContent = on ? "Online" : "Berhenti";
+        o.lastElementChild.textContent = on ? "Online" : "Offline";
     };
 
     function shell() {
@@ -82,7 +82,7 @@ window.SM = window.SM || {};
         const sb = $("sidebar"), tb = $("topbar");
         if (sb) {
             sb.innerHTML = `<div class="brand"><span class="brand-mark">${SM.icon("robot")}</span>
-                <div><strong>SmartMop</strong><small>AI Floor Cleaning Robot</small></div></div>
+                <div><strong>SmartMop</strong><small>Robot pel lantai</small></div></div>
                 <nav class="nav" aria-label="Menu utama">${NAV.map((n) =>
                     `<a href="${root}${n[3]}" ${n[0] === page ? 'aria-current="page"' : ""}>${SM.icon(n[2])}<span>${n[1]}</span></a>`).join("")}</nav>`;
         }
@@ -94,7 +94,7 @@ window.SM = window.SM || {};
                     <div class="bell" id="bell"></div>
                     <div class="clock"><small id="clockDate"></small><strong id="clockTime"></strong></div>
                     <div class="online" id="onlineState"><span class="dot"></span><span>Online</span></div>
-                    <button class="btn-emergency" id="btnEmergency">${SM.icon("power")}HENTI DARURAT</button>
+                    <button class="btn-emergency" id="btnEmergency">${SM.icon("power")}Henti darurat</button>
                 </div>`;
         }
         const scrim = document.createElement("div"); scrim.className = "scrim"; document.body.appendChild(scrim);

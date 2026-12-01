@@ -20,8 +20,8 @@
 
 <body data-page="beranda"
       data-root=""
-      data-title="Selamat Datang!"
-      data-sub="Robot pel pintar dengan deteksi tumpahan menggunakan AI">
+      data-title="Beranda"
+      data-sub="Status robot, kamera, dan deteksi tumpahan hari ini">
 
 <div class="app">
 
@@ -48,21 +48,9 @@
                 <article class="card stat">
                     <span class="stat-icon tone-grey"></span>
                     <div class="stat-body">
-                        <span>Mode</span>
+                        <span>Sesi Mengepel</span>
                         <strong id="statMode">--</strong>
                         <small id="statModeSub">Menunggu data backend</small>
-                    </div>
-                </article>
-
-                <article class="card stat">
-                    <span class="stat-icon tone-blue"></span>
-                    <div class="stat-body">
-                        <span>Level Sabun</span>
-                        <strong id="soapValue">--</strong>
-                        <div class="progress" role="progressbar"
-                             aria-label="Level sabun">
-                            <i id="soapBar"></i>
-                        </div>
                     </div>
                 </article>
 
@@ -111,33 +99,15 @@
 
                     <div class="card-head" style="margin:0">
                         <h2 id="htcl">Kontrol Robot</h2>
-                    </div>
-
-                    <!-- MODE OTOMATIS / MANUAL -->
-                    <div class="seg"
-                         role="group"
-                         aria-label="Mode robot"
-                         id="modeSeg">
-
-                        <button type="button"
-                                data-mode="Otomatis"
-                                aria-pressed="false"
-                                id="modeAuto">
-                        </button>
-
-                        <button type="button"
-                                data-mode="Manual"
-                                aria-pressed="false"
-                                id="modeManual">
-                        </button>
-
+                        <a class="link-all" href="pages/kontrol-robot.html">
+                            Buka Halaman
+                        </a>
                     </div>
 
                     <!-- ARAH GERAK ROBOT -->
                     <div class="dpad"
                          id="dpad"
-                         data-disable="true"
-                         role="group"
+                                                  role="group"
                          aria-label="Arah gerak robot">
 
                         <button class="up"

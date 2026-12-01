@@ -14,8 +14,6 @@ static constexpr uint8_t BATTERY_SAMPLE_COUNT = 10;
 static constexpr uint8_t DEFAULT_MOTOR_SPEED_PWM = 180;
 static constexpr uint32_t MOTOR_PWM_FREQUENCY = 20000;
 static constexpr uint8_t MOTOR_PWM_RESOLUTION = 8;
-// GPIO35 ESP32 tidak mempunyai internal pull-up. Gunakan pull-up eksternal 10k ke 3.3V.
-static constexpr uint8_t SOAP_FLOAT_ACTIVE_LOW = 1;
 // Ubah menjadi 1 jika arah putaran motor sisi terkait terbalik.
 static constexpr uint8_t MOTOR_KIRI_REVERSE_DIR = 0;
 static constexpr uint8_t MOTOR_KANAN_REVERSE_DIR = 1;  // hasil tes 2026-11-29
@@ -38,9 +36,7 @@ RobotState robotState = STATE_IDLE;
 
 bool cleaningActive = false;
 bool emergencyStopLatched = false;
-bool soapAvailable = false;
 bool batteryLow = false;
-bool currentModeAutomatic = true;
 bool stopOnLowBattery = true;
 float lowBatteryThresholdPercent = 20.0f;
 uint8_t motorSpeedPwm = DEFAULT_MOTOR_SPEED_PWM;
@@ -117,7 +113,6 @@ void deactivatePump();
 void readSensors();
 float readBatteryVoltage();
 float calculateBatteryPercent(float voltage);
-bool readSoapAvailability();
 
 // Komunikasi backend
 void sendHeartbeat();
@@ -298,7 +293,6 @@ void initializePins() {
     pinMode(POMPA_PIN, OUTPUT);
 
     pinMode(SENSOR_BATERAI_PIN, INPUT);
-    pinMode(SENSOR_SABUN_PIN, INPUT);
 
     stopAllActuators();
 }
@@ -589,11 +583,10 @@ void activatePump(uint32_t durationMs) {
 
     // Pompa hanya boleh aktif ketika cleaning berjalan
     if (emergencyStopLatched ||
-        !cleaningActive ||
-        !soapAvailable) {
+        !cleaningActive) {
 
         Serial.println(
-            "Pompa ditolak: cleaning tidak aktif atau sabun rendah."
+            "Pompa ditolak: cleaning tidak aktif."
         );
 
         return;
@@ -665,9 +658,6 @@ void readSensors() {
 
     batteryLow = stopOnLowBattery && batteryPercent <= lowBatteryThresholdPercent;
 
-    // Sabun
-    soapAvailable = readSoapAvailability();
-
     // Wi-Fi
     if (WiFi.status() == WL_CONNECTED) {
         wifiRssi = WiFi.RSSI();
@@ -688,11 +678,6 @@ void readSensors() {
     Serial.printf(
         "Battery Low     : %s\n",
         batteryLow ? "YES" : "NO"
-    );
-
-    Serial.printf(
-        "Soap Status     : %s\n",
-        soapAvailable ? "AVAILABLE" : "LOW/EMPTY"
     );
 
     Serial.printf(
@@ -788,22 +773,6 @@ float calculateBatteryPercent(float voltage) {
     }
 
     return 0;
-}
-
-// ============================================================
-// 16. MEMBACA SENSOR LEVEL SABUN
-// ============================================================
-
-bool readSoapAvailability() {
-
-    int pinValue = digitalRead(SENSOR_SABUN_PIN);
-
-    if (SOAP_FLOAT_ACTIVE_LOW) {
-
-        return pinValue == LOW;
-    }
-
-    return pinValue == HIGH;
 }
 
 // ============================================================
@@ -1064,9 +1033,6 @@ void sendTelemetry() {
     doc["battery_voltage"] = batteryVoltage;
     doc["battery_percent"] = batteryPercent;
 
-    // Data sabun
-    doc["soap_available"] = soapAvailable;
-
     // WiFi
     doc["wifi_rssi"] = WiFi.RSSI();
 
@@ -1097,16 +1063,14 @@ void syncSettings() {
     JsonDocument robot;
     if (httpGetJson(String(API_BASE_URL) + "/settings", robot)) {
         JsonObjectConst data = robot["data"].as<JsonObjectConst>();
-        const char* mode = data["operation_mode"] | "automatic";
-        currentModeAutomatic = strcmp(mode, "automatic") == 0;
         const char* speed = data["movement_speed"] | "medium";
         motorSpeedPwm = strcmp(speed, "slow") == 0 ? 120 : strcmp(speed, "fast") == 0 ? 230 : 180;
         configuredMopDurationSeconds = constrain((int)(data["mop_duration_seconds"] | 10), 1, 300);
         configuredCleaningRepeats = constrain((int)(data["cleaning_repeats"] | 2), 1, 5);
         const char* soap = data["soap_volume_preset"] | "medium";
         configuredSoapPulseMs = strcmp(soap, "low") == 0 ? 500 : strcmp(soap, "high") == 0 ? 1500 : 1000;
-        Serial.printf("Settings sync: mode=%s speed=%u mop=%us x%u soap=%ums\n",
-            mode, motorSpeedPwm, configuredMopDurationSeconds,
+        Serial.printf("Settings sync: speed=%u mop=%us x%u soap=%ums\n",
+            motorSpeedPwm, configuredMopDurationSeconds,
             configuredCleaningRepeats, configuredSoapPulseMs);
     }
 
@@ -1230,39 +1194,10 @@ bool executeCommand(JsonObjectConst command) {
     }
 
     // ----------------------------------------
-    // SET MODE
-    // ----------------------------------------
-
-    if (strcmp(type, "set_mode") == 0) {
-
-        const char* mode =
-            payload["mode"] | "automatic";
-
-        if (strcmp(mode, "automatic") == 0) {
-
-            currentModeAutomatic = true;
-
-            return true;
-        }
-
-        if (strcmp(mode, "manual") == 0) {
-
-            currentModeAutomatic = false;
-
-            return true;
-        }
-
-        return false;
-    }
-
-    // ----------------------------------------
     // MOVE
     // ----------------------------------------
 
     if (strcmp(type, "move") == 0) {
-
-        // Gerakan manual hanya diterima ketika mode manual aktif.
-        if (currentModeAutomatic) return false;
 
         const char* direction =
             payload["direction"] | "";
@@ -1310,32 +1245,6 @@ bool executeCommand(JsonObjectConst command) {
     }
 
     // ----------------------------------------
-    // APPROACH SPILL
-    // ----------------------------------------
-
-    if (strcmp(type, "approach_spill") == 0) {
-
-        if (sessionId > 0) {
-            activeSessionId = sessionId;
-        }
-
-        uint32_t duration =
-            payload["duration_ms"] |
-            DEFAULT_MOVEMENT_DURATION;
-
-        duration = clampDuration(
-            duration,
-            MAX_MOVEMENT_DURATION
-        );
-
-        // Backend saat ini belum memberikan arah
-        // eksplisit. Perilaku default adalah maju.
-        moveForward(duration);
-
-        return true;
-    }
-
-    // ----------------------------------------
     // CLEAN START
     // ----------------------------------------
 
@@ -1363,18 +1272,9 @@ bool executeCommand(JsonObjectConst command) {
         startMopMotors();
 
         // Pompa hanya satu pulsa singkat
-        if (soapAvailable) {
-
-            activatePump(
-                configuredSoapPulseMs
-            );
-
-        } else {
-
-            Serial.println(
-                "Sabun rendah. Pompa tidak diaktifkan."
-            );
-        }
+        activatePump(
+            configuredSoapPulseMs
+        );
 
         updateCleaningSession(
             "mopping",
@@ -1444,9 +1344,7 @@ bool executeCommand(JsonObjectConst command) {
 
         if (on) {
 
-            if (!cleaningActive ||
-                !soapAvailable) {
-
+            if (!cleaningActive) {
                 return false;
             }
 

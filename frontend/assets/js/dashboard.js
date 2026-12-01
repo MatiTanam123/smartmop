@@ -53,17 +53,9 @@
       const online=controller==="online";
       if ($("statStatus")) $("statStatus").textContent=controller==="unknown"?"Belum diketahui":online?"Online":"Offline";
       if ($("statStatusSub")) $("statStatusSub").textContent=controller==="unknown"?"Menunggu heartbeat ESP32":online?"ESP32 controller mengirim heartbeat":"Heartbeat ESP32 tidak diterima dalam 60 detik";
-      const modeLabel=robotSettings.operation_mode==="automatic"?"Otomatis":"Manual";
-      if ($("statMode")) $("statMode").textContent=modeLabel;
-      if ($("statModeSub")) $("statModeSub").textContent=`${dash.active_cleaning_sessions||0} sesi pembersihan aktif`;
-      // Hardware currently uses a float switch, not an analog percentage sensor.
-      // Render its real boolean state instead of inventing a percentage.
-      if ($("soapValue") && $("soapBar")) {
-        const soapKnown = typeof tele.soap_available === "boolean";
-        $("soapValue").textContent = !soapKnown ? "--" : tele.soap_available ? "Tersedia" : "Habis";
-        $("soapBar").style.width = !soapKnown ? "0%" : tele.soap_available ? "100%" : "0%";
-        $("soapBar").parentElement.className = "progress " + (soapKnown && !tele.soap_available ? "low" : "");
-      }
+      const activeSessions=dash.active_cleaning_sessions||0;
+      if ($("statMode")) $("statMode").textContent=activeSessions?`${activeSessions} berjalan`:"Tidak ada";
+      if ($("statModeSub")) $("statModeSub").textContent=`${dash.completed_sessions_today||0} selesai hari ini`;
       setLevel("batteryValue","batteryBar",tele.battery_percent,"green");
       renderDetections(arr(detections));
       renderLogs(arr(logs));
@@ -85,8 +77,8 @@
   }
   document.addEventListener("DOMContentLoaded",()=>{
     document.querySelectorAll(".stat-icon.tone-green").forEach((e,i)=>e.innerHTML=SM.icon(i?"battery":"robot"));
-    const grey=document.querySelector(".stat-icon.tone-grey"); if(grey) grey.innerHTML=SM.icon("control");
-    const blue=document.querySelector(".stat-icon.tone-blue"); if(blue) blue.innerHTML=SM.icon("drop");
+    const grey=document.querySelector(".stat-icon.tone-grey"); if(grey) grey.innerHTML=SM.icon("mop");
+    const blue=document.querySelector(".stat-icon.tone-blue"); if(blue) blue.innerHTML=SM.icon("battery");
     load();
   });
   document.addEventListener("sm:log-local",load);

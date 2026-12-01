@@ -3,12 +3,12 @@ window.SM = window.SM || {};
 (function (SM) {
   const KEY = "smartmop.settings";
   SM.defaults = {
-    namaRobot:"SmartMop-01", modeAwal:"Otomatis", kecepatan:"Sedang",
+    namaRobot:"SmartMop-01", kecepatan:"Sedang",
     waktuPemotretan:"3", confidence:"0.65", pengulangan:"2", volumeSabun:"Sedang",
     ukuranModel:"640", bbox:true, simpanGambar:true, batasBaterai:"20",
-    batasSabun:"15", stopBaterai:true, notifWeb:true, notifSuara:true,
+    stopBaterai:true, notifWeb:true, notifSuara:true,
     notifBrowser:false, notifSpill:true, notifSelesai:true, notifError:true,
-    notifBattery:true, notifSoap:true,
+    notifBattery:true,
     ssid:"", serverIP:"", apiPort:"5000", apiPath:"/api", cameraIP:"", controllerIP:""
   };
 
@@ -31,7 +31,8 @@ window.SM = window.SM || {};
     }
 
     // Same-origin production: Flask serves the frontend and API on the same host/port.
-    if (!configured && !localHost) return `${location.origin}${prefix}`;
+    // Also when Flask serves this page locally: localhost vs 127.0.0.1 is cross-origin and breaks cookies/CORS.
+    if (!configured && (!localHost || location.port === String(s.apiPort || "5000"))) return `${location.origin}${prefix}`;
 
     // Local development with a separate static server, or an explicitly configured host.
     const host = configured || "127.0.0.1";

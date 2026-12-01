@@ -2,7 +2,6 @@
 (function(SM){
  const $=id=>document.getElementById(id);
  const fields=()=>document.querySelectorAll("[data-setting]");
- const modeFromDb=v=>v==="manual"?"Manual":"Otomatis";
  const speedFromDb=v=>({slow:"Pelan",medium:"Sedang",fast:"Cepat"}[v]||"Sedang");
  const soapFromDb=v=>({low:"Rendah",medium:"Sedang",high:"Tinggi"}[v]||"Sedang");
  function fill(s){fields().forEach(el=>{if(el.type==="checkbox")el.checked=!!s[el.id];else el.value=s[el.id]??"";});}
@@ -19,36 +18,36 @@
   try{
    const [r,a,n]=await Promise.all([SM.getData("/settings"),SM.getData("/app-settings"),SM.getData("/notifications/settings")]);
    const s=Object.assign({},SM.defaults,{
-    namaRobot:r.robot_name,modeAwal:modeFromDb(r.operation_mode),kecepatan:speedFromDb(r.movement_speed),
+    namaRobot:r.robot_name,kecepatan:speedFromDb(r.movement_speed),
     waktuPemotretan:String(r.camera_interval_seconds),confidence:String(r.confidence_threshold),
     pengulangan:String(r.cleaning_repeats),volumeSabun:soapFromDb(r.soap_volume_preset),
     ukuranModel:String(a.image_size),bbox:a.show_bbox,simpanGambar:a.save_detection_images,
-    batasBaterai:String(a.low_battery_threshold),batasSabun:String(a.low_soap_threshold),stopBaterai:a.stop_on_low_battery,
+    batasBaterai:String(a.low_battery_threshold),stopBaterai:a.stop_on_low_battery,
     ssid:a.wifi_ssid||"",serverIP:a.server_host||"",apiPort:String(a.api_port),apiPath:a.api_prefix||"/api",
     cameraIP:a.camera_ip||"",controllerIP:a.controller_ip||"",
     notifWeb:n.website_notification,notifSuara:n.sound_notification,notifBrowser:n.browser_notification,
     notifSpill:n.spill_detected,notifSelesai:n.cleaning_completed,notifError:n.system_error,
-    notifBattery:n.low_battery,notifSoap:n.low_soap
+    notifBattery:n.low_battery
    });
    SM.saveSettings(s);fill(s);
   }catch(err){fill(SM.settings());SM.toast("Pengaturan database belum dapat dimuat: "+err.message,"warn");}
  }
  async function saveSettings(s){
   const robot={
-   robot_name:s.namaRobot,operation_mode:s.modeAwal==="Manual"?"manual":"automatic",
+   robot_name:s.namaRobot,
    camera_interval_seconds:Number(s.waktuPemotretan),confidence_threshold:Number(s.confidence),
    movement_speed:({Pelan:"slow",Sedang:"medium",Cepat:"fast"}[s.kecepatan]||"medium"),
    cleaning_repeats:Number(s.pengulangan),soap_volume_preset:({Rendah:"low",Sedang:"medium",Tinggi:"high"}[s.volumeSabun]||"medium")
   };
   const app={
    image_size:Number(s.ukuranModel),show_bbox:s.bbox,save_detection_images:s.simpanGambar,
-   low_battery_threshold:Number(s.batasBaterai),low_soap_threshold:Number(s.batasSabun),
+   low_battery_threshold:Number(s.batasBaterai),
    stop_on_low_battery:s.stopBaterai,wifi_ssid:s.ssid||null,server_host:s.serverIP||null,
    api_port:Number(s.apiPort),api_prefix:s.apiPath||"/api",camera_ip:s.cameraIP||null,controller_ip:s.controllerIP||null
   };
   const notif={website_notification:s.notifWeb,sound_notification:s.notifSuara,browser_notification:s.notifBrowser,
    spill_detected:s.notifSpill,cleaning_completed:s.notifSelesai,system_error:s.notifError,
-   low_battery:s.notifBattery,low_soap:s.notifSoap};
+   low_battery:s.notifBattery};
   await Promise.all([
    SM.api("/settings",{method:"PUT",body:robot}),
    SM.api("/app-settings",{method:"PUT",body:app}),

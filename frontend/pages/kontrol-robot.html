@@ -1,13 +1,113 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="refresh" content="0; url=../index.html#kontrol">
-  <title>Kontrol Robot — SMARTMOP</title>
-  <script>window.location.replace("../index.html#kontrol");</script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kontrol Robot | SmartMop</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+
+    <link rel="stylesheet" href="../assets/css/variables.css">
+    <link rel="stylesheet" href="../assets/css/layout.css">
+    <link rel="stylesheet" href="../assets/css/components.css">
+    <link rel="stylesheet" href="../assets/css/index.css">
+    <link rel="stylesheet" href="../assets/css/responsive.css">
 </head>
-<body>
-  <p>Membuka panel kontrol robot... <a href="../index.html#kontrol">Klik di sini jika tidak dialihkan.</a></p>
+
+<body data-page="kontrol-robot"
+      data-root="../"
+      data-title="Kontrol Robot"
+      data-sub="Gerakkan robot sambil memantau kamera">
+
+<div class="app">
+
+    <aside class="sidebar" id="sidebar"></aside>
+
+    <div class="main">
+
+        <header class="topbar" id="topbar"></header>
+
+        <main class="page">
+
+            <div class="dash two-col control-page">
+
+                <!-- LIVE CAMERA -->
+                <section class="card" aria-labelledby="hcam">
+
+                    <div class="card-head">
+                        <h2 id="hcam">Live Camera</h2>
+                        <a class="link-all" href="live-camera.html">Buka Layar Penuh</a>
+                    </div>
+
+                    <div class="feed" id="mainFeed">
+                        <div id="cameraPlaceholder">
+                            Menunggu frame dari ESP32-CAM...
+                        </div>
+                    </div>
+
+                    <!-- camera.js overwrites #cameraResult's className, so spacing lives on the wrapper -->
+                    <div class="control-note">
+                        <p id="cameraResult">Belum ada hasil deteksi AI.</p>
+                    </div>
+
+                </section>
+
+                <!-- KONTROL ROBOT -->
+                <section class="card control" aria-labelledby="htcl">
+
+                    <div class="card-head" style="margin:0">
+                        <h2 id="htcl">Panel Kontrol</h2>
+                    </div>
+
+                    <div class="dpad" id="dpad" role="group" aria-label="Arah gerak robot">
+                        <button class="up" data-dir="maju" aria-label="Maju"></button>
+                        <button class="down" data-dir="mundur" aria-label="Mundur"></button>
+                        <button class="stop" data-dir="berhenti" aria-label="Berhenti"></button>
+                        <button class="right" data-dir="kanan" aria-label="Belok Kanan"></button>
+                        <button class="left" data-dir="kiri" aria-label="Belok Kiri"></button>
+                    </div>
+
+                    <div class="act-row">
+                        <button class="btn btn-success" id="btnStart"></button>
+                        <button class="btn btn-danger" id="btnStop"></button>
+                    </div>
+
+                    <div class="tool-row">
+                        <div class="tool-tile">
+                            <span id="icoPump"></span>
+                            <label class="switch">
+                                <input type="checkbox" id="swPump" aria-label="Pompa sabun">
+                                <span class="switch-slider"></span>
+                            </label>
+                        </div>
+                        <div class="tool-tile">
+                            <span id="icoMotor"></span>
+                            <label class="switch">
+                                <input type="checkbox" id="swMotor" aria-label="Motor pel">
+                                <span class="switch-slider"></span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <p class="control-note">Pompa dan motor pel hanya bisa dinyalakan saat sesi mengepel berjalan.</p>
+
+                </section>
+
+            </div>
+
+        </main>
+
+    </div>
+
+</div>
+
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/app.js"></script>
+<script src="../assets/js/notifications.js"></script>
+<script src="../assets/js/camera.js"></script>
+<script src="../assets/js/robot-control.js"></script>
+
 </body>
 </html>

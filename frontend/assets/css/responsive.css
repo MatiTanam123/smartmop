@@ -22,7 +22,19 @@
 @media (max-width: 680px) {
     .dash { grid-template-columns: minmax(0, 1fr); }
     .dash > .stack:last-child { grid-template-columns: 1fr; }
-    .stats { grid-template-columns: 1fr; }
+    /* Status tiles: one compact row instead of three full-width cards */
+    .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .stat { padding: 12px; gap: 0; }
+    .stat-icon, .stat-body small { display: none; }
+    .stat-body > span { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .stat-body strong { font-size: 16px; }
+    .stat-body .progress { margin-top: 6px; height: 6px; }
+    .card { padding: 16px; }
+    .topbar { padding-top: 16px; gap: 12px; }
+    .topbar h1 { font-size: 20px; }
+    .topbar p, .clock small { display: none; }
+    .top-actions { gap: 12px; width: 100%; }
+    .clock strong { font-size: 16px; }
     .form-grid { grid-template-columns: 1fr; }
     .settings-card { padding: 18px; }
     .btn-emergency { width: 100%; justify-content: center; }
