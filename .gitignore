@@ -7,3 +7,6 @@ __pycache__/
 backend/storage/captures/*
 !backend/storage/captures/.gitkeep
 backend/ml/models/*.pt
+
+# Output lokal Claude, jangan di-commit
+Claude outputs/

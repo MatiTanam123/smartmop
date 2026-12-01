@@ -7,6 +7,8 @@
 #include <WiFi.h>
 #include <HTTPClient.h>
 #include <ArduinoJson.h>
+#include "driver/gpio.h"
+#include "soc/io_mux_reg.h"
 
 #include "config.h"
 
@@ -25,6 +27,7 @@ struct Timer {
 Timer rodaTimer, pelTimer, pompaTimer, servoTimer;
 
 String lineBuffer;
+uint8_t servoPin = SERVO_PIN;  // bisa dipindah dengan perintah servo_pin
 
 // ------------------------------------------------------------
 // Aktuator
@@ -91,6 +94,32 @@ void stopAll() {
     pelOff();
     pompaOff();
     servoStop();
+}
+
+// Tes sambungan: semua pin output dibuat level statis supaya bisa diukur multimeter
+// di sisi komponen. Hanya aman dengan saklar baterai OFF.
+const uint8_t TEST_PINS[] = {MOTOR_KIRI_RPWM, MOTOR_KIRI_LPWM, MOTOR_KIRI_REN, MOTOR_KIRI_LEN,
+                             MOTOR_KANAN_RPWM, MOTOR_KANAN_LPWM, MOTOR_KANAN_REN, MOTOR_KANAN_LEN,
+                             MOTOR_PEL_IN1, MOTOR_PEL_IN2, POMPA_PIN, SERVO_PIN, 4};  // 4 = header servo alternatif
+Timer pinTimer;
+
+void pinAllSet(bool level) {
+    stopAll();
+    for (uint8_t p : TEST_PINS) {
+        ledcDetachPin(p);  // lepas PWM/servo dari pin supaya digitalWrite berlaku
+        pinMode(p, OUTPUT);
+        digitalWrite(p, level ? HIGH : LOW);
+    }
+}
+
+void pinAllRestore() {
+    for (uint8_t p : TEST_PINS) digitalWrite(p, LOW);
+    stopWheels();  // analogWrite memasang ulang PWM roda
+    pelOff();
+    pompaOff();
+    ledcAttachPin(servoPin, SERVO_LEDC_CHANNEL);
+    servoStop();
+    pinTimer.active = false;
 }
 
 // Dipanggil tiap loop(): matikan aktuator yang waktunya habis.
@@ -168,7 +197,10 @@ void printStatus() {
     Serial.printf("[STATUS] BTS_KIRI=READY rev=%d\n", revKiri);
     Serial.printf("[STATUS] BTS_KANAN=READY rev=%d\n", revKanan);
     Serial.println("[STATUS] L298N=READY");
-    Serial.println("[STATUS] POMPA=READY");
+    // Baca balik level pad GPIO23 untuk dibandingkan dengan ukuran multimeter di gate MOSFET.
+    PIN_INPUT_ENABLE(GPIO_PIN_MUX_REG[POMPA_PIN]);
+    Serial.printf("[STATUS] POMPA=READY pin23=%s active=%d\n",
+                  digitalRead(POMPA_PIN) ? "HIGH" : "LOW", pompaTimer.active);
     Serial.println("[STATUS] SERVO=READY");
     Serial.println("[STATUS] END");
 }
@@ -198,6 +230,7 @@ void handleCommand(String line) {
     uint32_t ms;
 
     if (cmd == "stop") {
+        if (pinTimer.active) pinAllRestore();
         stopAll();
         Serial.println("[OK] stop: semua aktuator mati");
     } else if (cmd == "status") {
@@ -238,6 +271,50 @@ void handleCommand(String line) {
         servoWriteUs(dir == "cw" ? SERVO_CW_US : SERVO_CCW_US);
         startTimer(servoTimer, ms);
         Serial.printf("[OK] servo_step %s %lu ms\n", dir.c_str(), (unsigned long)ms);
+    } else if (cmd == "servo_us") {
+        // Kalibrasi servo: lebar pulsa bebas (500-2500 us), berhenti otomatis.
+        int sp2 = rest.indexOf(' ');
+        String usArg = sp2 < 0 ? rest : rest.substring(0, sp2);
+        String msArg = sp2 < 0 ? "" : rest.substring(sp2 + 1);
+        msArg.trim();
+        long us = usArg.toInt();
+        if (us < 500 || us > 2500) { Serial.println("[ERR] us harus 500-2500"); return; }
+        if (!parseMs(msArg, DEFAULT_SERVO_MS, MAX_SERVO_MS, ms)) { Serial.println("[ERR] durasi tidak valid"); return; }
+        servoWriteUs((uint32_t)us);
+        startTimer(servoTimer, ms);
+        Serial.printf("[OK] servo_us %ld us %lu ms\n", us, (unsigned long)ms);
+    } else if (cmd == "servo_cek") {
+        // Ukur pulsa di pad GPIO13 sendiri. Input buffer diaktifkan tanpa mengubah routing LEDC.
+        PIN_INPUT_ENABLE(GPIO_PIN_MUX_REG[servoPin]);
+        for (int i = 0; i < 5; i++) {
+            unsigned long hi = pulseIn(servoPin, HIGH, 50000);
+            unsigned long lo = pulseIn(servoPin, LOW, 50000);
+            Serial.printf("[INFO] servo_cek high=%lu us low=%lu us\n", hi, lo);
+        }
+        Serial.println("[OK] servo_cek (harapan saat diam: high~1500, low~18500)");
+    } else if (cmd == "servo_pin") {
+        // Pindah sinyal servo untuk tes header shield. Hanya pin bebas: 4 atau 13.
+        long p = rest.toInt();
+        if (p != 4 && p != 13) { Serial.println("[ERR] servo_pin hanya 4 atau 13"); return; }
+        servoStop();
+        ledcDetachPin(servoPin);
+        pinMode(servoPin, INPUT);
+        servoPin = (uint8_t)p;
+        ledcAttachPin(servoPin, SERVO_LEDC_CHANNEL);
+        servoStop();
+        Serial.printf("[OK] servo_pin=%d\n", servoPin);
+    } else if (cmd == "pin_all") {
+        int sp2 = rest.indexOf(' ');
+        String lv = sp2 < 0 ? rest : rest.substring(0, sp2);
+        String sArg = sp2 < 0 ? "" : rest.substring(sp2 + 1);
+        sArg.trim();
+        if (lv != "0" && lv != "1") { Serial.println("[ERR] pin_all 0|1 [detik]"); return; }
+        uint32_t sec;
+        if (!parseMs(sArg, 60, 120, sec)) { Serial.println("[ERR] detik tidak valid"); return; }
+        pinAllSet(lv == "1");
+        startTimer(pinTimer, sec * 1000UL);
+        Serial.printf("[OK] pin_all=%s selama %lu s (25,26,18,19,27,14,21,22,32,33,23,13,4)\n",
+                      lv.c_str(), (unsigned long)sec);
     } else if (cmd == "rev_kiri") {
         stopWheels();
         revKiri = !revKiri;
@@ -249,7 +326,7 @@ void handleCommand(String line) {
     } else {
         Serial.printf("[ERR] perintah tidak dikenal: %s\n", cmd.c_str());
         Serial.println("[INFO] perintah: status, maju/mundur/kiri/kanan [ms], pel_on [ms], pel_off, "
-                       "pompa [ms], servo_step [cw|ccw] [ms], stop, rev_kiri, rev_kanan");
+                       "pompa [ms], servo_step [cw|ccw] [ms], servo_us <us> [ms], servo_cek, servo_pin 4|13, stop, rev_kiri, rev_kanan");
     }
 }
 
@@ -274,7 +351,7 @@ void setup() {
     if (ledcSetup(SERVO_LEDC_CHANNEL, SERVO_FREQUENCY, SERVO_RESOLUTION) == 0) {
         Serial.println("[ERR] servo LEDC gagal dipasang");
     }
-    ledcAttachPin(SERVO_PIN, SERVO_LEDC_CHANNEL);
+    ledcAttachPin(servoPin, SERVO_LEDC_CHANNEL);
     servoStop();
 
     analogWriteResolution(MOTOR_PWM_RESOLUTION);
@@ -304,6 +381,7 @@ void loop() {
     checkTimer(pelTimer, pelOff, "pel");
     checkTimer(pompaTimer, pompaOff, "pompa");
     checkTimer(servoTimer, servoStop, "servo");
+    checkTimer(pinTimer, pinAllRestore, "pin_all");
 
     while (Serial.available()) {
         char c = Serial.read();

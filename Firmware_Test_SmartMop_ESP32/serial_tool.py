@@ -18,7 +18,11 @@ def main() -> int:
     ap.add_argument("command", nargs="?", default="")
     ap.add_argument("--seconds", type=float, default=3.0)
     ap.add_argument("--reset", action="store_true", help="reset ESP32 lewat RTS sebelum membaca")
+    ap.add_argument("--repeat", type=int, default=1, help="kirim perintah N kali dalam satu sesi port")
+    ap.add_argument("--interval", type=float, default=0.8, help="jeda antar pengiriman ulang (detik)")
     args = ap.parse_args()
+    # Byte acak saat ESP32 reboot tidak boleh membuat script crash di konsol cp1252.
+    sys.stdout.reconfigure(errors="replace")
 
     ser = serial.Serial()
     ser.port = args.port
@@ -36,11 +40,17 @@ def main() -> int:
         else:
             time.sleep(0.2)
             ser.reset_input_buffer()
-        if args.command:
-            ser.write((args.command.strip() + "\n").encode())
-            ser.flush()
+        sent = 0
+        next_send = time.time()
         end = time.time() + args.seconds
-        while time.time() < end:
+        while time.time() < end or (args.command and sent < args.repeat):
+            if args.command and sent < args.repeat and time.time() >= next_send:
+                # Baris kosong dulu: membuang byte sisa di buffer ESP32 (firmware mengabaikan baris kosong).
+                ser.write(("\n" + args.command.strip() + "\n").encode())
+                ser.flush()
+                sent += 1
+                next_send = time.time() + args.interval
+                end = max(end, time.time() + args.seconds)
             line = ser.readline()
             if line:
                 sys.stdout.write(line.decode("utf-8", errors="replace").rstrip("\r\n") + "\n")
