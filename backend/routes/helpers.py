@@ -1,6 +1,7 @@
 """Common API response, JSON body and serialization helpers."""
 from __future__ import annotations
 
+import ipaddress
 from datetime import date, datetime
 from decimal import Decimal
 from flask import jsonify, request
@@ -15,6 +16,9 @@ def serialize(value):
         return float(value)
     if isinstance(value, (datetime, date)):
         return value.isoformat()
+    # psycopg returns INET columns as ipaddress objects, which jsonify cannot encode.
+    if isinstance(value, (ipaddress.IPv4Address, ipaddress.IPv6Address, ipaddress.IPv4Interface, ipaddress.IPv6Interface)):
+        return str(value)
     return value
 
 

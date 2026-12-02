@@ -280,6 +280,7 @@
       retryDelay = CONFIG.reconnectDelay;
 
       hidePlaceholder();
+      if ($("cameraSnapshot")) $("cameraSnapshot").hidden = true;
 
       setStatus(
         "online",
@@ -402,6 +403,26 @@
   }
 
 
+  // Without a live MJPEG stream, show the last frame YOLO analysed so its boxes have something to sit on.
+  function renderSnapshot(frame) {
+    const feed = $("mainFeed");
+    if (!feed) return;
+    let snap = $("cameraSnapshot");
+    if (connected || !frame.image_url) { if (snap) snap.hidden = true; return; }
+    if (!snap) {
+      snap = document.createElement("img");
+      snap.id = "cameraSnapshot";
+      snap.className = "camera-snapshot";
+      snap.alt = "Frame terakhir yang dianalisis YOLO";
+      feed.appendChild(snap);
+    }
+    if (snap.dataset.frame !== String(frame.frame_id)) {
+      snap.src = frame.image_url;
+      snap.dataset.frame = String(frame.frame_id);
+    }
+    snap.hidden = false;
+  }
+
   function renderBoundingBoxes(frame) {
     const feed = $("mainFeed");
     if (!feed) return;
@@ -441,6 +462,7 @@
         return;
       }
       const detections = Array.isArray(frame.detections) ? frame.detections : [];
+      renderSnapshot(frame);
       renderBoundingBoxes(frame);
       const spill = detections.length > 0;
       const best = detections[0] || null;
@@ -454,7 +476,7 @@
       if (list && document.body?.dataset.page === "live-camera") {
         list.innerHTML = detections.length ? detections.map(d => {
           const pct = Math.round(Number(d.confidence || 0) * 100);
-          return `<article class="det"><div><h3>${String(d.class_name || "Deteksi").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}</h3><span class="pct">${pct}%</span><time>${SM.formatTime(d.detected_at)}</time></div><span class="badge success">${d.decision_status || "accepted"}</span></article>`;
+          return `<article class="det"><div><h3>${String(d.class_name || "Deteksi").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}</h3><span class="pct">${pct}%</span><time>${SM.formatTime(d.detected_at)}</time></div><span class="badge ${d.decision_status === "accepted" ? "success" : "neutral"}">${d.decision_status === "accepted" ? "Diterima" : "Di bawah ambang"}</span></article>`;
         }).join("") : `<p class="empty">Tidak ada tumpahan pada frame terakhir · ${SM.formatTime(frame.captured_at)}</p>`;
       }
       setText("camInfo", `Frame YOLO terakhir: ${SM.formatTime(frame.captured_at)} · ${frame.model_name || "YOLO"} · ${frame.inference_ms ?? "-"} ms`);

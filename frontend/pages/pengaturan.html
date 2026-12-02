@@ -11,9 +11,10 @@
     <link rel="stylesheet" href="../assets/css/layout.css">
     <link rel="stylesheet" href="../assets/css/components.css">
     <link rel="stylesheet" href="../assets/css/index.css">
+    <link rel="stylesheet" href="../assets/css/responsive.css">
     <link rel="stylesheet" href="../assets/css/style.css">
 </head>
-<body >
+<body data-page="pengaturan" data-root="../" data-title="Pengaturan" data-sub="Parameter robot, deteksi, jaringan, dan notifikasi">
 
 <div class="app">
     <aside class="sidebar" id="sidebar"></aside>
@@ -42,13 +43,6 @@
                             <input type="text" id="namaRobot" name="namaRobot" data-setting placeholder="Masukkan nama robot">
 
                         </div>
-                        <div class="field">
-                            <label for="modeAwal">Mode Awal Robot</label>
-                            <select id="modeAwal" name="modeAwal" data-setting>
-                                <option>Otomatis</option>
-                                <option>Manual</option>
-                            </select>
-                        </div>
 
                     <div class="field">
                         <label for="confidence">Ambang Batas Confidence Deteksi</label>
@@ -57,7 +51,7 @@
                     </div>
 
                     <div class="field">
-                        <label for="modeAwal">Volume Sabun</label>
+                        <label for="volumeSabun">Volume Sabun</label>
                             <select id="volumeSabun" name="volumeSabun" data-setting>
                                 <option>Rendah</option>
                                 <option>Sedang</option>
@@ -102,16 +96,12 @@
                 <section class="panel" id="robot" role="tabpanel" aria-labelledby="t-robot" hidden>
                     <div>
                         <h3>Pengaturan Robot</h3>
-                        <p class="sub">Batas aman untuk baterai dan cairan sabun.</p>
+                        <p class="sub">Batas aman untuk baterai.</p>
                     </div>
                     <div class="form-grid">
                         <div class="field">
                             <label for="batasBaterai">Batas Baterai Rendah (%)</label>
                             <input type="number" id="batasBaterai" name="batasBaterai" data-setting min="5" max="50">
-                        </div>
-                        <div class="field">
-                            <label for="batasSabun">Batas Sabun Hampir Habis (%)</label>
-                            <input type="number" id="batasSabun" name="batasSabun" data-setting min="5" max="50">
                         </div>
                     </div>
                     <div class="setting-row">
@@ -218,10 +208,6 @@
                         <div class="setting-row">
                             <div class="setting-info"><label for="notifBattery">Baterai Rendah</label><p>Beri tahu saat baterai melewati ambang batas.</p></div>
                             <label class="switch"><input type="checkbox" id="notifBattery" data-setting><span class="switch-slider"></span></label>
-                        </div>
-                        <div class="setting-row">
-                            <div class="setting-info"><label for="notifSoap">Sabun Habis</label><p>Beri tahu saat float switch mendeteksi sabun habis.</p></div>
-                            <label class="switch"><input type="checkbox" id="notifSoap" data-setting><span class="switch-slider"></span></label>
                         </div>
                         <div class="setting-row">
                             <div class="setting-info"><label for="notifSelesai">Pembersihan Selesai</label><p>Beri tahu ketika robot selesai mengepel.</p></div>

@@ -40,24 +40,12 @@
 
             <main class="page">
 
-                <!-- Judul Halaman -->
-                <section class="card sm-hero">
-                    <div>
-                        <p class="sm-eyebrow">MONITORING SMARTMOP</p>
-                        <h2>Kondisi Sistem</h2>
-                        <p>
-                            Pantau koneksi perangkat dan
-                            aktivitas sistem robot SmartMop.
-                        </p>
-                    </div>
-
-                    <button class="btn btn-primary"
-                            id="refreshStatus">
-                        Periksa Koneksi
-                    </button>
-                </section>
-
                 <!-- Status Perangkat -->
+                <div class="sm-section-head sm-bar">
+                    <p class="sm-muted">Diperiksa otomatis setiap 10 detik.</p>
+                    <button class="btn btn-primary" id="refreshStatus">Periksa koneksi</button>
+                </div>
+
                 <section class="sm-status-grid">
 
                     <article class="card sm-panel">
@@ -100,7 +88,7 @@
 
                         <button class="btn btn-ghost"
                                 id="clearLogs">
-                            Bersihkan Log
+                            Bersihkan log
                         </button>
                     </div>
 

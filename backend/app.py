@@ -75,6 +75,7 @@ def create_app(test_config: dict | None = None) -> Flask:
     frontend_dir = Path(__file__).resolve().parent.parent / "frontend"
 
     @app.get("/")
+    @app.get("/index.html")  # sidebar links from /pages/* point to ../index.html
     def root():
         return send_from_directory(frontend_dir, "index.html")
 
