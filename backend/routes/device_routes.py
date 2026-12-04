@@ -86,14 +86,10 @@ def telemetry():
     if not code:
         return error_response("device_code wajib diisi.")
 
-    allowed = (
-        "battery_voltage", "battery_percent", "soap_level_percent",
-        "soap_available", "wifi_rssi",
-    )
+    # soap_available is not stored: the live table has no such column (sensor removed).
+    allowed = ("battery_voltage", "battery_percent", "soap_level_percent", "wifi_rssi")
     if not any(key in data for key in allowed):
         return error_response("Minimal satu nilai telemetry harus dikirim.")
-    if "soap_available" in data and data["soap_available"] is not None and not isinstance(data["soap_available"], bool):
-        return error_response("soap_available harus boolean true/false.")
 
     with get_db_connection() as conn:
         device = conn.execute(
@@ -106,13 +102,13 @@ def telemetry():
         result = conn.execute(
             """INSERT INTO device_telemetry
                (device_id, battery_voltage, battery_percent,
-                soap_level_percent, soap_available, wifi_rssi)
-               VALUES (%s, %s, %s, %s, %s, %s)
+                soap_level_percent, wifi_rssi)
+               VALUES (%s, %s, %s, %s, %s)
                RETURNING telemetry_id, measured_at""",
             (
                 device["device_id"], data.get("battery_voltage"),
                 data.get("battery_percent"), data.get("soap_level_percent"),
-                data.get("soap_available"), data.get("wifi_rssi"),
+                data.get("wifi_rssi"),
             ),
         ).fetchone()
     return success_response(result, "Telemetry tersimpan.", 201)

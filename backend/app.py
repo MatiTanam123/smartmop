@@ -19,6 +19,7 @@ from routes.dashboard_routes import dashboard_bp
 from routes.detection_routes import detection_bp
 from routes.device_routes import device_bp
 from routes.log_routes import log_bp
+from routes.realtime_routes import sock
 from routes.settings_routes import settings_bp
 
 
@@ -132,6 +133,9 @@ def create_app(test_config: dict | None = None) -> Flask:
     app.register_blueprint(dashboard_bp, url_prefix="/api")
     app.register_blueprint(log_bp, url_prefix="/api")
     app.register_blueprint(camera_bp)
+    # Ping idle sockets so a closed browser tab frees its gunicorn thread.
+    app.config.setdefault("SOCK_SERVER_OPTIONS", {"ping_interval": 25})
+    sock.init_app(app)
 
     @app.errorhandler(404)
     def not_found(_error):

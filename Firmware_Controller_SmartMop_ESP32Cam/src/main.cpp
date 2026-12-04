@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include <WiFi.h>
+#include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 #include <ArduinoJson.h>
 #include <cstring>
@@ -7,6 +8,7 @@
 #include <esp_camera.h>
 #include <esp_http_server.h>
 #include "config.h"
+#include "camera_pins.h"
 
 static httpd_handle_t streamServer = nullptr;
 static uint32_t lastUploadAt = 0;
@@ -91,11 +93,13 @@ static void startStreamServer() {
     Serial.printf("MJPEG stream: http://%s/stream\n", WiFi.localIP().toString().c_str());
 }
 
+static WiFiClientSecure secureClient;
+
 static bool postHeartbeat() {
     if (WiFi.status() != WL_CONNECTED) return false;
     HTTPClient http;
     http.setTimeout(HTTP_TIMEOUT_MS);
-    if (!http.begin(String(API_BASE_URL) + "/device/heartbeat")) return false;
+    if (!http.begin(secureClient, String(API_BASE_URL) + "/device/heartbeat")) return false;
     http.addHeader("Content-Type", "application/json");
     http.addHeader("X-Device-Key", API_DEVICE_KEY);
     String body = "{\"device_code\":\"" DEVICE_CODE "\",\"firmware_version\":\"" FIRMWARE_VERSION "\",\"ip_address\":\"" + WiFi.localIP().toString() + "\",\"wifi_rssi\":" + String(WiFi.RSSI()) + "}";
@@ -129,7 +133,7 @@ static bool uploadFrame() {
 
     HTTPClient http;
     http.setTimeout(HTTP_TIMEOUT_MS);
-    bool started = http.begin(String(API_BASE_URL) + "/camera/upload");
+    bool started = http.begin(secureClient, String(API_BASE_URL) + "/camera/upload");
     if (!started) { free(payload); return false; }
     http.addHeader("Content-Type", "multipart/form-data; boundary=" + boundary);
     http.addHeader("X-Device-Key", API_DEVICE_KEY);
@@ -146,7 +150,7 @@ static void syncCameraSettings() {
     if (WiFi.status() != WL_CONNECTED) return;
     HTTPClient http;
     http.setTimeout(HTTP_TIMEOUT_MS);
-    if (!http.begin(String(API_BASE_URL) + "/settings")) return;
+    if (!http.begin(secureClient, String(API_BASE_URL) + "/settings")) return;
     http.addHeader("X-Device-Key", API_DEVICE_KEY);
     int code = http.GET();
     if (code >= 200 && code < 300) {
@@ -176,6 +180,7 @@ void setup() {
     delay(500);
     Serial.println("\nSMARTMOP ESP32-CAM - STREAM + YOLO UPLOAD");
     if (!initCamera()) while (true) delay(1000);
+    secureClient.setInsecure();  // HTTPS tanpa verifikasi sertifikat (proyek kuliah)
     WiFi.mode(WIFI_STA);
     WiFi.setSleep(false);
     WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
