@@ -42,6 +42,9 @@
 .dpad .right { grid-area: 2 / 3; } .dpad .down { grid-area: 3 / 2; }
 .dpad .stop { background: var(--danger-bg); border-color: #f7c6c1; color: var(--danger); }
 .dpad .stop:hover { background: #fdd0cc; }
+.dpad button { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.dpad button.held { background: var(--navy); border-color: var(--navy); color: #fff; transform: scale(0.96); }
+.drive-status { margin-top: 10px; color: var(--text-secondary); font-size: 13px; text-align: center; }
 .dpad .stop .ico { fill: currentColor; stroke-width: 1; }
 .control > * { min-width: 0; }
 .control-note { margin-top: 12px; color: var(--text-secondary); font-size: 13px; }
@@ -66,6 +69,19 @@
 .det .pct.bad { color: var(--danger); } .det .pct.good { color: var(--success); }
 .det time { display: block; color: var(--text-secondary); font-size: 13px; }
 .det .badge { justify-self: start; align-self: start; margin-top: 6px; grid-column: 2; }
+.det-zoom { grid-row: span 2; display: block; padding: 0; border: 0; border-radius: 6px; background: none; cursor: zoom-in; overflow: hidden; }
+.det-zoom:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+.det-thumb { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; background: #0f1724; }
+.det .feed-placeholder.thumb { grid-row: span 2; aspect-ratio: 4 / 3; }
+td .det-thumb { width: 96px; }
+
+/* Pop-up foto deteksi */
+.lightbox { margin: auto; padding: 12px; border: 0; border-radius: var(--radius); width: min(92vw, 900px); background: var(--surface); box-shadow: 0 20px 60px rgb(0 0 0 / .35); }
+.lightbox::backdrop { background: rgb(10 16 28 / .7); }
+.lightbox img { display: block; width: 100%; max-height: 78vh; object-fit: contain; border-radius: var(--radius-small); background: #0f1724; }
+.lightbox p { margin: 10px 4px 2px; color: var(--text-secondary); font-size: 14px; }
+.lightbox form { position: absolute; top: 18px; right: 18px; }
+.lightbox-close { width: 36px; height: 36px; border: 0; border-radius: 50%; background: rgb(255 255 255 / .92); color: var(--navy); font-size: 22px; line-height: 1; cursor: pointer; }
 
 /* ---------- Log aktivitas ---------- */
 .log { list-style: none; display: grid; gap: 10px; }

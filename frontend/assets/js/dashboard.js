@@ -22,13 +22,27 @@
       const spill=isSpill(d.class_name), conf=Math.round(Number(d.confidence||0)*100);
       return `<article class="det">
         ${d.image_url
-          ? `<img class="det-thumb" src="${escapeAttr(d.image_url)}" alt="Foto frame deteksi" loading="lazy">`
+          ? `<button type="button" class="det-zoom" aria-label="Perbesar foto deteksi" data-src="${escapeAttr(d.image_url)}"
+              data-cap="${escapeAttr(`${d.class_name||"Deteksi"} · ${conf}% · ${SM.formatTime(d.detected_at)}`)}">
+              <img class="det-thumb" src="${escapeAttr(d.image_url)}" alt="Foto frame deteksi" loading="lazy"></button>`
           : '<div class="feed-placeholder thumb">Foto tidak tersedia</div>'}
         <div><h3 class="${spill?"bad":"good"}">${escapeHtml(d.class_name||"Deteksi")}</h3>
         <span class="pct ${spill?"bad":"good"}">${conf}%</span><time>${SM.formatTime(d.detected_at)}</time></div>
         <span class="badge ${spill?"danger":"success"}">${escapeHtml(d.decision_status||"accepted")}</span>
       </article>`;
     }).join("") : '<p class="empty">Belum ada data deteksi dari backend.</p>';
+  }
+  function setupLightbox() {
+    const list=$("detList"), dialog=$("detDialog");
+    if (!list || !dialog?.showModal) return;
+    list.addEventListener("click", e => {
+      const btn=e.target.closest(".det-zoom"); if (!btn) return;
+      $("detDialogImg").src=btn.dataset.src;
+      $("detDialogCap").textContent=btn.dataset.cap;
+      dialog.showModal();
+    });
+    // Klik di luar gambar (backdrop) menutup pop-up.
+    dialog.addEventListener("click", e => { if (e.target===dialog) dialog.close(); });
   }
   function renderLogs(rows) {
     const target=$("logList"); if (!target) return;
@@ -79,6 +93,7 @@
     document.querySelectorAll(".stat-icon.tone-green").forEach((e,i)=>e.innerHTML=SM.icon(i?"battery":"robot"));
     const grey=document.querySelector(".stat-icon.tone-grey"); if(grey) grey.innerHTML=SM.icon("mop");
     const blue=document.querySelector(".stat-icon.tone-blue"); if(blue) blue.innerHTML=SM.icon("battery");
+    setupLightbox();
     load();
   });
   document.addEventListener("sm:log-local",load);

@@ -1,8 +1,10 @@
 
 #include <Arduino.h>
 #include <WiFi.h>
+#include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 #include <ArduinoJson.h>
+#include <WebSocketsClient.h>
 
 #include "config.h"
 
@@ -22,7 +24,19 @@ static constexpr uint8_t MOTOR_KANAN_REVERSE_DIR = 1;  // hasil tes 2026-11-29
 // 1. OBJEK DAN VARIABEL GLOBAL
 // ============================================================
 
-WiFiClient wifiClient;
+WiFiClientSecure wifiClient;
+
+// Kontrol real-time lewat WebSocket. Setiap perintah arah menjalankan roda selama
+// DRIVE_HOLD_MS; browser mengulang perintah tiap 200 ms selama tombol ditahan,
+// jadi kalau koneksi putus roda berhenti sendiri.
+static constexpr uint32_t DRIVE_HOLD_MS = 600;
+WebSocketsClient driveSocket;
+// Roda bisa digerakkan dari task WebSocket (core 0) dan loop utama (core 1).
+SemaphoreHandle_t motionMutex = nullptr;
+struct MotionLock {
+    MotionLock() { xSemaphoreTakeRecursive(motionMutex, portMAX_DELAY); }
+    ~MotionLock() { xSemaphoreGiveRecursive(motionMutex); }
+};
 
 enum RobotState {
     STATE_IDLE,
@@ -101,6 +115,9 @@ void turnLeft(uint32_t durationMs);
 void turnRight(uint32_t durationMs);
 void stopMovement();
 
+// Kontrol real-time
+void startDriveSocket();
+
 // Motor pel
 void startMopMotors();
 void stopMopMotors();
@@ -168,6 +185,10 @@ String robotStateName();
 
 void setup() {
 
+    motionMutex = xSemaphoreCreateRecursiveMutex();
+
+    wifiClient.setInsecure();  // HTTPS tanpa verifikasi sertifikat (proyek kuliah)
+
     Serial.begin(115200);
 
     delay(100);
@@ -201,6 +222,7 @@ void setup() {
         syncSettings();
         lastServerSuccessAt = millis();
     }
+    startDriveSocket();  // tetap dipanggil walau Wi-Fi belum tersambung; library menyambung ulang
 
     Serial.println("Controller berhasil diinisialisasi.");
 }
@@ -358,13 +380,8 @@ void updateSafety() {
         return;
     }
 
-    // Baterai di bawah ambang pengaturan: hentikan semua aktuator.
-    if (stopOnLowBattery && batteryLow) {
-        stopAllActuators();
-        robotState = STATE_IDLE;
-        Serial.println("SAFETY: baterai di bawah ambang. Semua aktuator dihentikan.");
-        return;
-    }
+    // Pengaman baterai lemah dihapus atas permintaan pengguna (2026-12-02):
+    // batteryLow tetap dihitung untuk telemetry, tetapi tidak lagi menahan aktuator.
 
     // Wi-Fi terputus
     if (WiFi.status() != WL_CONNECTED) {
@@ -392,6 +409,7 @@ void updateSafety() {
 // ============================================================
 
 void updateActuatorTimers() {
+    MotionLock lock;
 
     uint32_t now = millis();
 
@@ -482,6 +500,7 @@ void stopBts7960Motor(uint8_t rpwmPin, uint8_t lpwmPin,
 }
 
 void moveForward(uint32_t durationMs) {
+    MotionLock lock;
     if (emergencyStopLatched || WiFi.status() != WL_CONNECTED) return;
 
     setBts7960Motor(MOTOR_KIRI_RPWM, MOTOR_KIRI_LPWM, MOTOR_KIRI_REN, MOTOR_KIRI_LEN,
@@ -496,6 +515,7 @@ void moveForward(uint32_t durationMs) {
 }
 
 void moveBackward(uint32_t durationMs) {
+    MotionLock lock;
     if (emergencyStopLatched || WiFi.status() != WL_CONNECTED) return;
 
     setBts7960Motor(MOTOR_KIRI_RPWM, MOTOR_KIRI_LPWM, MOTOR_KIRI_REN, MOTOR_KIRI_LEN,
@@ -510,6 +530,7 @@ void moveBackward(uint32_t durationMs) {
 }
 
 void turnLeft(uint32_t durationMs) {
+    MotionLock lock;
     if (emergencyStopLatched || WiFi.status() != WL_CONNECTED) return;
     setBts7960Motor(MOTOR_KIRI_RPWM, MOTOR_KIRI_LPWM, MOTOR_KIRI_REN, MOTOR_KIRI_LEN,
                     MOTOR_KIRI_REVERSE_DIR ? true : false, motorSpeedPwm);
@@ -522,6 +543,7 @@ void turnLeft(uint32_t durationMs) {
 }
 
 void turnRight(uint32_t durationMs) {
+    MotionLock lock;
     if (emergencyStopLatched || WiFi.status() != WL_CONNECTED) return;
     setBts7960Motor(MOTOR_KIRI_RPWM, MOTOR_KIRI_LPWM, MOTOR_KIRI_REN, MOTOR_KIRI_LEN,
                     MOTOR_KIRI_REVERSE_DIR ? false : true, motorSpeedPwm);
@@ -534,6 +556,7 @@ void turnRight(uint32_t durationMs) {
 }
 
 void stopMovement() {
+    MotionLock lock;
     stopBts7960Motor(MOTOR_KIRI_RPWM, MOTOR_KIRI_LPWM, MOTOR_KIRI_REN, MOTOR_KIRI_LEN);
     stopBts7960Motor(MOTOR_KANAN_RPWM, MOTOR_KANAN_LPWM, MOTOR_KANAN_REN, MOTOR_KANAN_LEN);
     movementDurationMs = 0;
@@ -1600,4 +1623,74 @@ String robotStateName() {
         default:
             return "UNKNOWN";
     }
+}
+
+// ============================================================
+// KONTROL REAL-TIME (WEBSOCKET)
+// ============================================================
+
+static bool payloadIs(const uint8_t* payload, size_t length, const char* word) {
+    return length == strlen(word) && memcmp(payload, word, length) == 0;
+}
+
+// Syarat yang sama dengan updateSafety(), karena loop utama bisa sedang tertahan HTTP.
+static bool drivingAllowed() {
+    return !emergencyStopLatched &&
+           WiFi.status() == WL_CONNECTED &&
+           lastServerSuccessAt != 0 &&
+           millis() - lastServerSuccessAt <= SERVER_TIMEOUT;
+}
+
+static void onDriveSocketEvent(WStype_t type, uint8_t* payload, size_t length) {
+    if (type == WStype_CONNECTED) {
+        Serial.println("Drive WebSocket tersambung.");
+        return;
+    }
+    if (type == WStype_DISCONNECTED) {
+        Serial.println("Drive WebSocket terputus.");
+        return;
+    }
+    if (type != WStype_TEXT) return;
+
+    MotionLock lock;
+    if (payloadIs(payload, length, "stop")) {
+        stopMovement();
+        return;
+    }
+    if (!drivingAllowed()) return;
+    if (payloadIs(payload, length, "forward")) moveForward(DRIVE_HOLD_MS);
+    else if (payloadIs(payload, length, "backward")) moveBackward(DRIVE_HOLD_MS);
+    else if (payloadIs(payload, length, "left")) turnLeft(DRIVE_HOLD_MS);
+    else if (payloadIs(payload, length, "right")) turnRight(DRIVE_HOLD_MS);
+}
+
+// Berjalan di core 0 supaya perintah tetap diproses saat loop utama menunggu HTTP.
+static void driveSocketTask(void*) {
+    for (;;) {
+        if (WiFi.status() == WL_CONNECTED) driveSocket.loop();
+        vTaskDelay(pdMS_TO_TICKS(5));
+    }
+}
+
+void startDriveSocket() {
+    // API_BASE_URL contoh: https://host/api atau http://192.168.1.5:5000/api
+    String base = API_BASE_URL;
+    const bool secure = base.startsWith("https://");
+    base = base.substring(base.indexOf("://") + 3);
+    const int slash = base.indexOf('/');
+    const String hostPort = slash < 0 ? base : base.substring(0, slash);
+    const String path = (slash < 0 ? String("") : base.substring(slash)) + "/ws/robot";
+    const int colon = hostPort.indexOf(':');
+    const String host = colon < 0 ? hostPort : hostPort.substring(0, colon);
+    const uint16_t port = colon < 0 ? (secure ? 443 : 80) : hostPort.substring(colon + 1).toInt();
+
+    if (secure) driveSocket.beginSSL(host.c_str(), port, path.c_str());  // tanpa CA = setInsecure()
+    else driveSocket.begin(host, port, path);
+    driveSocket.setExtraHeaders("X-Device-Key: " API_DEVICE_KEY);
+    driveSocket.onEvent(onDriveSocketEvent);
+    driveSocket.setReconnectInterval(3000);
+    driveSocket.enableHeartbeat(15000, 3000, 2);  // putus terdeteksi dalam ~20 detik
+
+    xTaskCreatePinnedToCore(driveSocketTask, "driveSocket", 10240, nullptr, 2, nullptr, 0);
+    Serial.printf("Drive WebSocket: %s://%s:%u%s\n", secure ? "wss" : "ws", host.c_str(), port, path.c_str());
 }

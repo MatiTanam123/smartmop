@@ -132,6 +132,8 @@
 
                     </div>
 
+                    <p class="drive-status" id="driveStatus" aria-live="polite"></p>
+
                     <!-- TOMBOL MULAI DAN BERHENTI -->
                     <div class="act-row">
 
@@ -189,6 +191,14 @@
                         <div class="det-list" id="detList">
                             <p>Belum ada data deteksi dari backend.</p>
                         </div>
+
+                        <dialog class="lightbox" id="detDialog" aria-labelledby="detDialogCap">
+                            <form method="dialog">
+                                <button class="lightbox-close" aria-label="Tutup">&times;</button>
+                            </form>
+                            <img id="detDialogImg" alt="Foto frame deteksi ukuran besar">
+                            <p id="detDialogCap"></p>
+                        </dialog>
 
                     </section>
 
